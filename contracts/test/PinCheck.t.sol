@@ -40,7 +40,8 @@ contract PinCheckTest {
         vm.prank(caller);
         checker.clearPin(address(proxy));
         checker.clearPin(address(proxy));
-        testMissingPin();
+        vm.expectRevert(abi.encodeWithSelector(PinCheck.NoPin.selector, address(proxy)));
+        checker.check(address(proxy));
     }
 
     function testMatchingPinAndCheckMany() public {
