@@ -1,0 +1,104 @@
+# ProxyPin
+
+ProxyPin pays contractors in USDC from an Altana wallet on Celo. Celo USDC uses an upgradeable proxy. If its implementation or admin changes after review, an unattended payment agent can otherwise keep using the changed contract.
+
+ProxyPin makes the on-chain pinned values a first check for every payment batch.
+
+```text
+Payout CSV -> read slots, getters and code hashes at one Celo block
+           -> compare with the pin stored in PinCheck -> get an Altana quote
+           -> Altana session batch
+                1. PinCheck.check(USDC)
+                2. USDC.transfer(recipient, amount)
+               ...
+```
+
+## What the first check covers
+
+- **On-chain.** PinCheck verifies the proxy's bytecode hash, calls the public `implementation()` and `admin()` getters, and verifies the implementation's bytecode hash. The batch reverts if the pin does not match. A zero pinned admin skips the admin comparison. The owner can set or clear a pin.
+- **Off-chain.** The agent reads the legacy ZeppelinOS implementation and admin slots, compares them with the getters, checks that the EIP-1967 implementation, admin and beacon slots are empty, and compares live values with the on-chain pin. The reads use a common block three blocks behind the RPC head. The on-chain check runs at execution.
+- **Session policy.** Altana authorizes `PinCheck.check(address)` and `USDC.transfer(address,uint256)` at their configured targets. The CLI puts the check first. A holder of the session key can call USDC directly within the session policy. The allowlist, spend cap, expiry and owner revocation bound that authority.
+- **Scope.** The first check covers the current getters and bytecode hashes. It does not review token behavior or detect a change that was made and reversed before execution. The fork tests demonstrate the batch behavior with a local atomic batcher. Live relay behavior is part of the mainnet demo.
+
+## Setup
+
+Use Node.js 20.19 or later and Foundry. The Solidity project is rooted in `contracts/`.
+
+```sh
+npm ci
+forge build --root contracts
+npm test
+npm run typecheck
+```
+
+Run `npm run keys:new` as the wallet owner. It creates or fills empty key fields in `.env`, sets mode 600, and prints the two derived addresses and the Altana wallet address. Its public wallet metadata is used by the status page. The SDK needs the relevant signer to construct its quote request. ProxyPin's quote commands use the SDK's quote methods, which prepare the request without signing or submitting it.
+
+| Environment setting | Use |
+| --- | --- |
+| `CELO_RPC_URL` | Defaults to `https://forno.celo.org`. |
+| `ALTANA_ADMIN_PRIVATE_KEY`, `AGENT_SESSION_PRIVATE_KEY` | Separate keys saved only in `.env`. |
+| `PINCHECK_ADDRESS` | Set to the deployed PinCheck address. |
+| `PROXYPIN_REPO_SLUG`, `ATTRIBUTION_CODE` | Set the registered repository slug and its assigned code. The SDK must derive the same code from the slug. |
+| `PROXYPIN_PUBLIC_URL` | Optional HTTPS identity endpoint. The repository URL is the default. |
+| `SESSION_WEEKLY_CAP_USDC` | Weekly USDC spend cap, including relay fees. Defaults to 3. |
+| `SESSION_FEE_CAP_USDC` | Local per-payment relay quote limit. Defaults to 1. |
+| `SESSION_EXPIRY_HOURS` | Session lifetime. Defaults to 72 hours. |
+| `PROXYPIN_ALLOW_MAINNET` | Set to `yes` for owner-run signing commands. Type `42220` at the terminal prompt for each plan. |
+| `PROXYPIN_ALLOW_TESTNET` | Separate guard for chain `11142220`. The payment workflow is configured for Celo mainnet. |
+
+Altana SDK 1.1.0 retains the weekly cap when the fee token already has a spend cap. ProxyPin supplies `feeSpendLimit` and shows the returned permissions. The fee quote limit is a local check of the quote. The weekly cap is the on-chain USDC spend limit.
+
+## Commands
+
+| Command | Use |
+| --- | --- |
+| `npm run status`, `npm run web` | Read wallet balances, pins, slots, session validity, identity and recent runs. The web page listens on `127.0.0.1:4318`. |
+| `npm run pins:show`, `npm run deploy:plan` | Inspect the current USDC values or estimate PinCheck creation gas and print a Foundry simulation command. |
+| `npm run deploy:pincheck` | Confirm and send a tagged PinCheck creation transaction. |
+| `npm run pins:set`, `npm run pins:clear` | Confirm and send tagged owner calls on the USDC pin. |
+| `npm run session:prepare` | Confirm and sign the counterfactual Celo wallet authorization for the relay. |
+| `npm run session:plan`, `npm run session:grant` | Quote and, with confirmation, grant the session. |
+| `npm run pay:plan -- payouts.csv`, `npm run pay:run -- payouts.csv` | Validate the CSV and pin, quote the batch and, with confirmation, submit it. |
+| `npm run demo:pin`, `npm run demo:mismatch -- demo-payout.csv` | Set up a separate deliberately mismatched USD₮ pin and attempt a tiny batch that starts with that check. |
+| `npm run session:revoke`, `npm run agent:try-after-revoke -- demo-payout.csv` | Quote and revoke the session, then record a tiny payout attempt against the revoked session. |
+| `npm run tags:verify -- <hash>` | Print `verifyTx`, whether the marker ends the input, and whether the marker appears anywhere in the input. |
+
+See [DEMO.md](DEMO.md) for the owner-run sequence. Quote amounts depend on the wallet and current relay prices. Direct sends cost CELO. KeyStore registration uses CELO, with two registrations for a new wallet. The agent requests USDC for its relay fee. The SDK quote shows the funding token for each leg. At the tested fork block the check call used 51,621 gas, estimated at 0.0104532525 CELO (about USD 0.00056) using 202.5 gwei and USD 0.054 per CELO. This estimate covers the check call. [Test results](TEST_RESULTS.md)
+
+## ERC-8004 and ERC-8021
+
+The first Altana grant can register the wallet in the ERC-8004 identity registry in a separate transaction. ProxyPin saves the returned agent ID and shows the 8004scan link. Altana builds some account and registry calldata internally. The grant and revoke plans show the operations, permission settings and quoted costs exposed by the SDK. [Altana ERC-8004 reference](https://docs.altana.network/sdk/erc8004)
+
+Direct PinCheck transactions use `withAttribution` to append the code at the end of the outer input. ProxyPin appends ERC-8021 suffixes to the PinCheck and USDC calls inside its payment batch. Inner-call tags appear inside the relay transaction's input but not at its end, and whether the hackathon's indexer credits them is unconfirmed. The relay builds the outer transaction. If tagged calls are refused before inclusion, the CLI announces a fallback and shows a new untagged plan for approval. Pending and ambiguous results require reconciliation before any retry. [Celo attribution SDK](https://github.com/celo-org/attribution-tags)
+
+## Celo addresses
+
+Verified against Celo mainnet (42220). The network tests cross-check bytecode, token symbols and decimals, slots, and SDK addresses. The USDC baseline is pinned to block 83,385,240. [Altana network reference](https://docs.altana.network/concepts/networks) · [Celo block](https://celoscan.io/block/83385240)
+
+| Contract | Address |
+| --- | --- |
+| Circle USDC proxy | [0xcebA9300f2b948710d2653dD7B07f33A8B32118C](https://celoscan.io/address/0xcebA9300f2b948710d2653dD7B07f33A8B32118C) |
+| USDC implementation | [0xdA06D4e3F59fE2C8ff3077A9D50D5BE5E231BEcD](https://celoscan.io/address/0xdA06D4e3F59fE2C8ff3077A9D50D5BE5E231BEcD) |
+| USDC admin | [0x2973D27f9873babb7f2c48716234b901D4E7b494](https://celoscan.io/address/0x2973D27f9873babb7f2c48716234b901D4E7b494) |
+| USD₮ proxy | [0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e](https://celoscan.io/address/0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e) |
+| USD₮ implementation | [0xbf83f8436ac46a8b1da5a9348ed84f68aee07b98](https://celoscan.io/address/0xbf83f8436ac46a8b1da5a9348ed84f68aee07b98) |
+| USA₮ | [0xD2ab3C9A02DBBAB236BfEC45D1d755DF4267F771](https://celoscan.io/address/0xD2ab3C9A02DBBAB236BfEC45D1d755DF4267F771) |
+| EURm | [0xD8763CBa276a3738E6DE85b4b3bF5FDed6D6cA73](https://celoscan.io/address/0xD8763CBa276a3738E6DE85b4b3bF5FDed6D6cA73) |
+| Altana KeyStore | [0x83b30935f36d6ccf9B1ec3b5E47F2866b97cd27c](https://celoscan.io/address/0x83b30935f36d6ccf9B1ec3b5E47F2866b97cd27c) |
+| Altana KeyStoreController | [0x47bA5fc2A5b0CcB24BA3fAC9D4B59400eE9fd1D6](https://celoscan.io/address/0x47bA5fc2A5b0CcB24BA3fAC9D4B59400eE9fd1D6) |
+| Altana Orchestrator | [0xaf140d0416a994aebb3fa6212b16ce6700f09751](https://celoscan.io/address/0xaf140d0416a994aebb3fa6212b16ce6700f09751) |
+| ERC-8004 Identity Registry | [0x8004A169FB4a3325136EB29fA0ceB6D2e539a432](https://celoscan.io/address/0x8004A169FB4a3325136EB29fA0ceB6D2e539a432) |
+| ERC-8004 Reputation Registry | [0x8004BAa17C55a88189AE136b182e5fdA19dE9b63](https://celoscan.io/address/0x8004BAa17C55a88189AE136b182e5fdA19dE9b63) |
+
+## Demo placeholders
+
+- Live URL — pending
+- Demo video — pending
+- Celo mainnet transaction hashes — pending
+- ERC-8004 agent ID — pending
+- KeyStore wallet address for Altana XP — pending
+
+## Next steps
+
+- Add a strict mode in which the session may only call a PinCheck payment router. The router would enforce the check before forwarding any payment.
+- Add storage-proof verification for EIP-1967 tokens such as USD₮. The core release uses callable getters for its on-chain check. The live block-header hash test provides a starting point for the proof work.
