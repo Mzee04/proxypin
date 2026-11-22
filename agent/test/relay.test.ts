@@ -64,7 +64,10 @@ vi.mock('../src/cli/keys.ts', () => ({
   SESSION_FIELD: 'AGENT_SESSION_PRIVATE_KEY',
   privateKey: () => '0x',
 }));
-vi.mock('../src/guard.ts', () => ({ guard: mocks.guard }));
+vi.mock('../src/guard.ts', async importOriginal => ({
+  ...await importOriginal<typeof import('../src/guard.ts')>(),
+  guard: mocks.guard,
+}));
 vi.mock('../src/state.ts', () => ({
   identityPath: new URL('file:///fixture/agent.json'),
   sessionPath: new URL('file:///fixture/session.json'),
@@ -213,15 +216,6 @@ describe.each(['grant', 'revoke'] as const)('admin fees for %s', action => {
     mocks.isValidKey.mockResolvedValue(false);
   });
 
-  it('rejects a USDC line above the default limit before requesting approval', async () => {
-    quoteMock.mockResolvedValue(adminQuote(ONE_USDC + 1n, USDC.toLowerCase() as typeof USDC));
-
-    await expect(run()).rejects.toThrow('quoted admin USDC fee exceeds ADMIN_FEE_CAP_USDC');
-
-    expect(mocks.guard).not.toHaveBeenCalled();
-    expect(actionMock).not.toHaveBeenCalled();
-  });
-
   it.each([250_000n, 250_001n])('audits both balances and checks the configured warning boundary at %s units', async drop => {
     values.ADMIN_FEE_CAP_USDC = '0.25';
     quoteMock.mockResolvedValue(adminQuote(250_000n));
@@ -265,6 +259,16 @@ describe.each(['grant', 'revoke'] as const)('admin fees for %s', action => {
   });
 });
 
+it('rejects a grant quote above the default admin fee cap before requesting approval', async () => {
+  mocks.signer.mockReturnValueOnce({ address: WALLET });
+  mocks.client.quoteGrantSession.mockResolvedValue(adminQuote(ONE_USDC + 1n, USDC.toLowerCase() as typeof USDC));
+
+  await expect(grantSession(true)).rejects.toThrow('quoted admin USDC fee exceeds ADMIN_FEE_CAP_USDC');
+
+  expect(mocks.guard).not.toHaveBeenCalled();
+  expect(mocks.client.grantSession).not.toHaveBeenCalled();
+});
+
 it('applies the admin cap to the identity operation quoted alongside the first grant', async () => {
   mocks.signer.mockReturnValueOnce({ address: WALLET });
   mocks.agentCount.mockResolvedValue(0n);
@@ -275,6 +279,71 @@ it('applies the admin cap to the identity operation quoted alongside the first g
 
   expect(mocks.guard).not.toHaveBeenCalled();
   expect(mocks.client.grantSession).not.toHaveBeenCalled();
+});
+
+describe('emergency revoke approval', () => {
+  const chainPrompt = 'Type 42220 to approve this plan: ';
+  const revokePrompt = 'Type REVOKE to approve the above-cap fee: ';
+  const warning = 'WARNING: revoke fee 1.000001 USDC is above ADMIN_FEE_CAP_USDC 1';
+
+  beforeEach(async () => {
+    const { guard } = await vi.importActual<typeof import('../src/guard.ts')>('../src/guard.ts');
+    mocks.guard.mockImplementation(guard);
+    values.PROXYPIN_ALLOW_MAINNET = 'yes';
+    mocks.signer.mockReturnValueOnce({ address: WALLET });
+    mocks.isValidKey.mockResolvedValue(false);
+    mocks.client.revokeSession.mockResolvedValue({
+      status: 'revoked', transactionHash: HASH, legs: [{ kind: 'account', status: 'CONFIRMED', transactionHash: HASH }],
+    });
+  });
+
+  it('prints the plan and stops if the second answer is wrong', async () => {
+    mocks.client.quoteRevokeSession.mockResolvedValue(adminQuote(ONE_USDC + 1n));
+    const prompt = vi.fn().mockResolvedValueOnce('42220').mockResolvedValueOnce('revoke');
+
+    await expect(revokeSession(prompt)).rejects.toThrow('Revoke confirmation did not match.');
+
+    expect(console.log).toHaveBeenCalledWith(expect.stringContaining('revokeKey'));
+    expect(console.warn).toHaveBeenCalledWith(warning);
+    expect(vi.mocked(console.warn).mock.invocationCallOrder[0]).toBeLessThan(prompt.mock.invocationCallOrder[0]);
+    expect(prompt.mock.calls).toEqual([[chainPrompt], [revokePrompt]]);
+    expect(mocks.client.revokeSession).not.toHaveBeenCalled();
+    expect(mocks.usdcBalance).not.toHaveBeenCalled();
+  });
+
+  it('proceeds with the revoke and balance audit after the second confirmation', async () => {
+    mocks.client.quoteRevokeSession.mockResolvedValue(adminQuote(ONE_USDC + 1n));
+    mockBalances([HELD, HELD - ONE_USDC - 1n]);
+    mocks.rpc.getBalance.mockResolvedValueOnce(2n * 10n ** 18n).mockResolvedValueOnce(10n ** 18n);
+    const prompt = vi.fn().mockResolvedValueOnce('42220').mockResolvedValueOnce('REVOKE');
+
+    await revokeSession(prompt);
+
+    expect(prompt.mock.calls).toEqual([[chainPrompt], [revokePrompt]]);
+    expect(mocks.client.revokeSession).toHaveBeenCalledOnce();
+    expect(mocks.client.revokeSession.mock.invocationCallOrder[0]).toBeGreaterThan(prompt.mock.invocationCallOrder[1]);
+    expect(mocks.recordRun).toHaveBeenCalledWith(mocks.rpc, expect.objectContaining({
+      kind: 'session:revoke', transactionHash: HASH,
+      detail: expect.objectContaining({
+        walletBefore: { USDC: '5', CELO: '2' },
+        walletAfter: { USDC: '3.999999', CELO: '1' },
+        usdcDrop: '1.000001', feeLimitExceeded: true,
+      }),
+    }));
+  });
+
+  it.each([ONE_USDC - 1n, ONE_USDC])('uses only the chain confirmation for a quote of %s units', async fee => {
+    mocks.client.quoteRevokeSession.mockResolvedValue(adminQuote(fee));
+    mockBalances([HELD, HELD - fee]);
+    mocks.rpc.getBalance.mockResolvedValue(2n * 10n ** 18n);
+    const prompt = vi.fn().mockResolvedValueOnce('42220');
+
+    await revokeSession(prompt);
+
+    expect(prompt.mock.calls).toEqual([[chainPrompt]]);
+    expect(mocks.client.revokeSession).toHaveBeenCalledOnce();
+    expect(console.warn).not.toHaveBeenCalled();
+  });
 });
 
 describe('demo balance evidence', () => {

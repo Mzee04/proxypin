@@ -1,13 +1,13 @@
 # ProxyPin test results
 
-Run on 21 November 2026 with Node 24.12.0, Vitest 4.1.0, Foundry 1.10.0 and Solidity 0.8.24. The compiler used for these runs was installed inside this checkout at `.tools/solc-v0.8.24`.
+Local checks were rerun on 22 November 2026 with Node 24.12.0, Vitest 4.1.0, Foundry 1.10.0 and Solidity 0.8.24. The compiler used for these runs was installed inside this checkout at `.tools/solc-v0.8.24`. Fork and network results below are from the 21 November run at `66128a2`.
 
 | Check | Passed | Failed | Skipped |
 | --- | ---: | ---: | ---: |
-| Foundry with Celo RPC | 13 (10 unit, 3 fork) | 0 | 0 |
-| Foundry without a configured RPC | 10 | 0 | 1 fork suite setup |
-| Vitest with network tests enabled | 33 (30 local, 3 network) | 0 | 0 |
-| Vitest default | 30 | 0 | 3 network |
+| Foundry with Celo RPC at `66128a2` | 13 (10 unit, 3 fork) | 0 | 0 |
+| Foundry unit tests | 10 | 0 | 0 |
+| Vitest with network tests enabled at `66128a2` | 33 (30 local, 3 network) | 0 | 0 |
+| Vitest default | 33 | 0 | 3 network |
 | TypeScript type check and Foundry formatting | Pass | — | — |
 | Local status HTTP smoke check from the initial run | Pass | — | — |
 
@@ -19,7 +19,7 @@ npm test
 forge fmt --root contracts --check
 
 CELO_RPC_URL= FOUNDRY_CACHE_PATH="$PWD/contracts/cache" forge test --root contracts \
-  --offline --use "$PWD/.tools/solc-v0.8.24" -vv
+  --offline --use "$PWD/.tools/solc-v0.8.24" --match-contract '^PinCheckTest$'
 
 CELO_RPC_URL=https://forno.celo.org FOUNDRY_CACHE_PATH="$PWD/contracts/cache" \
   sandbox-exec -p "(version 1)(allow default)(deny file-write* (require-not (subpath \"$PWD\")))" \
@@ -31,7 +31,7 @@ PROXYPIN_NETWORK_TESTS=yes CELO_RPC_URL=https://forno.celo.org npm_config_cache=
 
 The macOS wrapper restricts Forge file writes to the checkout. The RPC-enabled suite runs the fork at block **83,385,240**. It verifies the USDC public getters from a non-admin caller, compares them with the ZeppelinOS slots, and checks the expected code hashes. The suffixes work on both the first check and the USDC transfer. A modified implementation slot causes the check and batch to revert, and the balances stay unchanged. The network suite also reproduces the block header hash at block 83,385,086.
 
-The 17 new relay tests use mocked quotes, submissions and balances. They cover fresh quotes after approval, fee observations after confirmed payments, admin quote limits and balance warnings, and recipient-balance evidence for reverted and refused demo attempts. The tests exercised no live relay operations.
+The 20 relay tests use mocked quotes, submissions and balances. They cover fresh quotes after approval, fee observations after confirmed payments, admin quote limits and balance warnings, and recipient-balance evidence for reverted and refused demo attempts. The emergency revoke tests verify that an above-cap quote requires both confirmations and preserves the balance audit. Quotes at or below the cap require one confirmation. These tests exercised no live relay operations.
 
 ## Gas
 

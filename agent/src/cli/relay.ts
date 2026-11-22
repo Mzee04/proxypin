@@ -8,7 +8,7 @@ import { formatEther, formatUnits, isAddressEqual, parseAbi, parseEventLogs, typ
 import { attributionCode } from '../attribution.ts';
 import { buildBatch, parsePayouts } from '../batch.ts';
 import { address, adminFeeCap, CONTROLLER, env, IDENTITY, KEYSTORE, sessionSettings, TOKEN_ABI, USDC, USDT, verifyAltana } from '../config.ts';
-import { guard } from '../guard.ts';
+import { guard, terminalPrompt } from '../guard.ts';
 import { PINCHECK_ABI, preflight } from '../pins.ts';
 import { json, redact, safeError } from '../report.ts';
 import {
@@ -61,10 +61,16 @@ function requireFunded(quote: SessionQuote) {
   if (quote.balances.some(row => !row.sufficient)) throw new Error('Add the funds shown in the quote before continuing.');
 }
 
+function feeAboveAdminCap(
+  { fee, feeToken }: Pick<SessionQuote['lines'][number], 'fee' | 'feeToken'>,
+  cap: bigint,
+) {
+  return fee !== undefined && isAddressEqual(feeToken, USDC) && fee > cap ? fee : undefined;
+}
+
 function requireAdminFeeLimit(lines: SessionQuote['lines'], cap: bigint, identityQuote?: CallsQuote) {
-  const aboveCap = ({ fee, feeToken }: Pick<SessionQuote['lines'][number], 'fee' | 'feeToken'>) =>
-    fee !== undefined && isAddressEqual(feeToken, USDC) && fee > cap;
-  if (lines.some(aboveCap) || (identityQuote && aboveCap(identityQuote))) {
+  if (lines.some(line => feeAboveAdminCap(line, cap) !== undefined) ||
+      (identityQuote && feeAboveAdminCap(identityQuote, cap) !== undefined)) {
     throw new Error('A quoted admin USDC fee exceeds ADMIN_FEE_CAP_USDC.');
   }
 }
@@ -221,7 +227,7 @@ export async function grantSession(write: boolean) {
   if (result.status !== 'granted') throw new Error('Session grant did not fully confirm.');
 }
 
-export async function revokeSession() {
+export async function revokeSession(prompt = terminalPrompt) {
   const context = await relayContext();
   const { rpc, chainId, values, client, wallet } = context;
   const session = await savedSession();
@@ -229,7 +235,7 @@ export async function revokeSession() {
   const adminCap = adminFeeCap(values);
   const options = { chainId, wallet, signer: loadSigner(context, ADMIN_FIELD), session: session.publicKey, feeToken: USDC };
   const quote = await client.quoteRevokeSession(options);
-  requireAdminFeeLimit(quote.lines, adminCap);
+  const feesAboveCap = quote.lines.map(line => feeAboveAdminCap(line, adminCap)).filter(fee => fee !== undefined);
   await guard(chainId, values, () => {
     console.log(json({
       chainId, from: wallet.address,
@@ -240,8 +246,14 @@ export async function revokeSession() {
       ],
       quote: quotePlan(quote), payoutUSDC: '0', adminFeeQuoteLimitUSDC: formatUnits(adminCap, 6),
     }));
+    for (const fee of feesAboveCap) {
+      console.warn(`WARNING: revoke fee ${formatUnits(fee, 6)} USDC is above ADMIN_FEE_CAP_USDC ${formatUnits(adminCap, 6)}`);
+    }
     requireFunded(quote);
-  });
+  }, prompt);
+  if (feesAboveCap.length && await prompt('Type REVOKE to approve the above-cap fee: ') !== 'REVOKE') {
+    throw new Error('Revoke confirmation did not match.');
+  }
   const kind = 'session:revoke';
   const { result, detail } = await adminAction(context, kind, adminCap, () => client.revokeSession(options));
   await recordLegs(rpc, { kind, status: result.status, transactionHash: result.transactionHash, detail }, result.legs);

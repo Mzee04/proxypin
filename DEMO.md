@@ -4,6 +4,8 @@ Run these steps in the repository as the wallet owner. The signing commands show
 
 Altana SDK 1.1.0 re-prices at execute. ProxyPin checks a fresh quote after approval, and the SDK sets the signed maximum from its own pricing. The weekly cap is the on-chain bound for session payments and their USDC fees. Admin-signed grant and revoke fees are bounded only by the wallet balance, so fund the wallet with demo amounts only.
 
+`ADMIN_FEE_CAP_USDC` blocks a grant when a quoted USDC fee exceeds the cap. If a revoke quote exceeds the cap, the plan shows a warning and asks you to type `REVOKE` after confirming `42220`.
+
 1. Install and build, then create the keys.
 
    ```sh

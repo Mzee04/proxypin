@@ -42,7 +42,7 @@ Run `npm run keys:new` as the wallet owner. It creates or fills empty key fields
 | `PROXYPIN_PUBLIC_URL` | Optional HTTPS identity endpoint. The repository URL is the default. |
 | `SESSION_WEEKLY_CAP_USDC` | Weekly USDC spend cap, including relay fees. Defaults to 3. |
 | `SESSION_FEE_CAP_USDC` | Local per-payment relay quote limit. Defaults to 1. |
-| `ADMIN_FEE_CAP_USDC` | Local limit per quoted USDC fee line for grant and revoke. Defaults to 1. |
+| `ADMIN_FEE_CAP_USDC` | Blocks grant if a quoted USDC fee exceeds this cap. Revoke warns and requires an extra `REVOKE` confirmation. Defaults to 1. |
 | `SESSION_EXPIRY_HOURS` | Session lifetime. Defaults to 72 hours. |
 | `PROXYPIN_ALLOW_MAINNET` | Set to `yes` for owner-run signing commands. Type `42220` at the terminal prompt for each plan. |
 | `PROXYPIN_ALLOW_TESTNET` | Separate guard for chain `11142220`. The payment workflow is configured for Celo mainnet. |
@@ -92,6 +92,19 @@ Verified against Celo mainnet (42220). The network tests cross-check bytecode, t
 | Altana Orchestrator | [0xaf140d0416a994aebb3fa6212b16ce6700f09751](https://celoscan.io/address/0xaf140d0416a994aebb3fa6212b16ce6700f09751) |
 | ERC-8004 Identity Registry | [0x8004A169FB4a3325136EB29fA0ceB6D2e539a432](https://celoscan.io/address/0x8004A169FB4a3325136EB29fA0ceB6D2e539a432) |
 | ERC-8004 Reputation Registry | [0x8004BAa17C55a88189AE136b182e5fdA19dE9b63](https://celoscan.io/address/0x8004BAa17C55a88189AE136b182e5fdA19dE9b63) |
+
+## For judges
+
+The owner's EOA acts as the Altana wallet through EIP-7702 delegation. Every action is signed under that wallet's authority. The owner signs admin actions, and the agent signs payments with its session key. The Altana relay submits the outer transaction and pays its gas. ProxyPin pays the relay fee in USDC from the wallet. Relayed gas is excluded from builder contribution. The owner wallet sends and pays for direct PinCheck deployment, `setPin` and `clearPin` transactions, with the attribution tag at the end of the transaction input.
+
+Inner-call tags sit inside relayed payment transactions before the end of the outer input, and credit for them is unconfirmed.
+
+Named user — pending (who they are, how they were reached, the job done, payment transaction hash)
+
+- [ ] Altana wallet on Celo mainnet — wallet link pending
+- [ ] Session key with a weekly USDC cap, a contract allowlist for `PinCheck.check` and `USDC.transfer`, and an expiry shown in the demo — demo link pending
+- [ ] Revoke transaction and the agent being stopped — transaction and demo links pending
+- [ ] ERC-8004 identity registered from the wallet — identity link pending
 
 ## Demo placeholders
 
