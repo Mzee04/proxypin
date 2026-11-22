@@ -16,6 +16,10 @@ export const PINCHECK_ABI = parseAbi([
   'error ProxyCodehashMismatch(address token, bytes32 expected, bytes32 actual)',
   'error ImplMismatch(address token, address expected, address actual)',
   'error ImplCodehashMismatch(address token, bytes32 expected, bytes32 actual)',
+  'error AdminMismatch(address token, address expected, address actual)',
+  'error GetterFailed(address token)',
+  'error Unauthorized(address caller)',
+  'error InvalidOwner()',
 ]);
 const GETTERS = parseAbi([
   'function implementation() view returns (address)',

@@ -42,11 +42,14 @@ Run `npm run keys:new` as the wallet owner. It creates or fills empty key fields
 | `PROXYPIN_PUBLIC_URL` | Optional HTTPS identity endpoint. The repository URL is the default. |
 | `SESSION_WEEKLY_CAP_USDC` | Weekly USDC spend cap, including relay fees. Defaults to 3. |
 | `SESSION_FEE_CAP_USDC` | Local per-payment relay quote limit. Defaults to 1. |
+| `ADMIN_FEE_CAP_USDC` | Local limit per quoted USDC fee line for grant and revoke. Defaults to 1. |
 | `SESSION_EXPIRY_HOURS` | Session lifetime. Defaults to 72 hours. |
 | `PROXYPIN_ALLOW_MAINNET` | Set to `yes` for owner-run signing commands. Type `42220` at the terminal prompt for each plan. |
 | `PROXYPIN_ALLOW_TESTNET` | Separate guard for chain `11142220`. The payment workflow is configured for Celo mainnet. |
 
-Altana SDK 1.1.0 retains the weekly cap when the fee token already has a spend cap. ProxyPin supplies `feeSpendLimit` and shows the returned permissions. The fee quote limit is a local check of the quote. The weekly cap is the on-chain USDC spend limit.
+Altana SDK 1.1.0 re-prices at execute. ProxyPin checks a fresh quote after approval. The SDK sets the signed maximum from its own pricing, and the local fee limit applies only to ProxyPin's quote check. The weekly cap is the on-chain bound for session payments and their USDC fees. The wallet balance is the only funding bound for admin-signed grant and revoke fees, so fund the wallet with demo amounts only.
+
+ProxyPin records USDC balance changes after confirmed payouts and records USDC and CELO balance changes after grant and revoke. Other wallet activity can affect these balance comparisons.
 
 ## Commands
 

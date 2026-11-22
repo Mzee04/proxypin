@@ -1,0 +1,335 @@
+import type { CallsQuote, SessionQuote } from '@altananetwork/sdk';
+import { encodeAbiParameters, encodeEventTopics, zeroAddress } from 'viem';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { grantSession, pay, revokeSession } from '../src/cli/relay.ts';
+import { TOKEN_ABI, USDC } from '../src/config.ts';
+import { PINCHECK_ABI } from '../src/pins.ts';
+
+const mocks = vi.hoisted(() => ({
+  client: {
+    quoteExecute: vi.fn(),
+    execute: vi.fn(),
+    quoteGrantSession: vi.fn(),
+    grantSession: vi.fn(),
+    quoteRevokeSession: vi.fn(),
+    revokeSession: vi.fn(),
+  },
+  rpc: {
+    getBalance: vi.fn(),
+    getTransactionReceipt: vi.fn(),
+    readContract: vi.fn(),
+    simulateContract: vi.fn(),
+  },
+  isValidKey: vi.fn(),
+  usdcBalance: vi.fn(),
+  recordRun: vi.fn(),
+  savedSession: vi.fn(),
+  signer: vi.fn(),
+  agentCount: vi.fn(),
+  guard: vi.fn(),
+  preflight: vi.fn(),
+  readFile: vi.fn(),
+  directContext: vi.fn(),
+}));
+
+vi.mock('node:fs/promises', () => ({ readFile: mocks.readFile }));
+vi.mock('@altananetwork/sdk', async importOriginal => ({
+  ...await importOriginal<typeof import('@altananetwork/sdk')>(),
+  createClient: () => mocks.client,
+  signerFromPrivateKey: mocks.signer,
+  erc8004AgentCount: mocks.agentCount,
+  deserializeSession: () => ({}),
+  serializeSession: () => ({}),
+}));
+vi.mock('../src/config.ts', async importOriginal => ({
+  ...await importOriginal<typeof import('../src/config.ts')>(),
+  env: () => ({}),
+  verifyAltana: async () => undefined,
+}));
+vi.mock('../src/attribution.ts', async importOriginal => ({
+  ...await importOriginal<typeof import('../src/attribution.ts')>(),
+  attributionCode: () => 'celo_test1234',
+}));
+vi.mock('../src/cli/direct.ts', () => ({
+  directContext: mocks.directContext,
+  checkerOwner: async () => undefined,
+  mismatchReady: async () => undefined,
+}));
+vi.mock('../src/pins.ts', async importOriginal => ({
+  ...await importOriginal<typeof import('../src/pins.ts')>(),
+  preflight: mocks.preflight,
+}));
+vi.mock('../src/cli/keys.ts', () => ({
+  ADMIN_FIELD: 'ALTANA_ADMIN_PRIVATE_KEY',
+  SESSION_FIELD: 'AGENT_SESSION_PRIVATE_KEY',
+  privateKey: () => '0x',
+}));
+vi.mock('../src/guard.ts', () => ({ guard: mocks.guard }));
+vi.mock('../src/state.ts', () => ({
+  identityPath: new URL('file:///fixture/agent.json'),
+  sessionPath: new URL('file:///fixture/session.json'),
+  isValidKey: mocks.isValidKey,
+  usdcBalance: mocks.usdcBalance,
+  recordRun: mocks.recordRun,
+  savedSession: mocks.savedSession,
+  readJson: async () => undefined,
+  writeJson: async () => undefined,
+}));
+
+const WALLET = '0x1000000000000000000000000000000000000000' as const;
+const SESSION = '0x2000000000000000000000000000000000000000';
+const CHECKER = '0x3000000000000000000000000000000000000000';
+const RECIPIENT = '0x4000000000000000000000000000000000000000';
+const HASH = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+const OVER_FEE_ERROR = 'Relay charged more than the local fee limit. Stop and run npm run session:revoke.';
+const ONE_USDC = 1_000_000n;
+const PAYOUT = 10_000n;
+const HELD = 5n * ONE_USDC;
+
+let values: Record<string, string>;
+
+function quote(fee = 100_000n): CallsQuote {
+  return {
+    fee, feeToken: USDC, value: 0n, feeTokenDeficit: 0n, legs: [],
+    nativeNeeded: 0n, nativeNeededFromRelay: false, charges: [], needs: [],
+  };
+}
+
+function adminQuote(fee: bigint, feeToken = USDC): SessionQuote {
+  const account = {
+    chainId: 42220, kind: 'account' as const, payer: WALLET, value: 0n, needed: 0n, neededFromRelay: false,
+  };
+  return {
+    complete: true,
+    lines: [
+      { ...account, fee: 10n ** 18n, feeToken: zeroAddress },
+      { ...account, fee, feeToken },
+    ],
+    balances: [],
+  };
+}
+
+function mockBalances(wallet: bigint[], recipient: bigint[] = []) {
+  mocks.usdcBalance.mockImplementation(async (_rpc, address) => {
+    const balance = (address === WALLET ? wallet : recipient).shift();
+    if (balance === undefined) throw new Error('Unexpected balance read in relay test.');
+    return balance;
+  });
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  values = { PINCHECK_ADDRESS: CHECKER };
+  mocks.directContext.mockImplementation(async () => ({
+    rpc: mocks.rpc, values, chainId: 42220, metadata: { wallet: WALLET, sessionAddress: SESSION },
+  }));
+  mocks.savedSession.mockResolvedValue({
+    walletAddress: WALLET, publicKey: '0x', expiry: Math.floor(Date.now() / 1000) + 3600,
+    permissions: { spend: [{ token: USDC, period: 'week', limit: '3000000' }] },
+  });
+  mocks.readFile.mockResolvedValue(`name,address,amount_usdc,memo\nContractor,${RECIPIENT},0.01,Test\n`);
+  mocks.signer.mockReturnValue({ address: SESSION });
+  mocks.guard.mockImplementation(async (_chain, _values, show) => show());
+  mocks.isValidKey.mockResolvedValue(true);
+  mocks.client.quoteExecute.mockResolvedValue(quote());
+  mocks.rpc.readContract.mockResolvedValue(['0x']);
+  mocks.agentCount.mockResolvedValue(1n);
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('session payment fees', () => {
+  it('refreshes the quote after approval and preflight, and blocks execution if the fee rose', async () => {
+    mockBalances([HELD, HELD]);
+    mocks.client.quoteExecute.mockResolvedValueOnce(quote()).mockResolvedValueOnce(quote(ONE_USDC + 1n));
+
+    await expect(pay('run', 'test.csv')).rejects.toThrow('quoted USDC fee exceeds the local fee limit');
+
+    expect(mocks.client.quoteExecute).toHaveBeenCalledTimes(2);
+    expect(mocks.client.quoteExecute.mock.calls[1]).toEqual(mocks.client.quoteExecute.mock.calls[0]);
+    const approved = mocks.guard.mock.invocationCallOrder[0];
+    const preflight = mocks.preflight.mock.invocationCallOrder[1];
+    expect(approved).toBeLessThan(preflight);
+    expect(preflight).toBeLessThan(mocks.client.quoteExecute.mock.invocationCallOrder[1]);
+    expect(mocks.client.execute).not.toHaveBeenCalled();
+  });
+
+  it('uses the current USDC balance when checking the fresh quote', async () => {
+    mockBalances([HELD, PAYOUT]);
+
+    await expect(pay('run', 'test.csv')).rejects.toThrow('wallet needs more USDC');
+
+    expect(mocks.client.quoteExecute).toHaveBeenCalledTimes(2);
+    expect(mocks.client.execute).not.toHaveBeenCalled();
+  });
+
+  it.each([ONE_USDC, ONE_USDC + 1n])('records the fee after confirmation and checks the boundary at %s units',
+    async charged => {
+      const before = HELD - 500_000n;
+      mockBalances([HELD, before, before - PAYOUT - charged]);
+      mocks.client.execute.mockResolvedValue({ status: 'CONFIRMED', transactionHash: HASH });
+      mocks.rpc.getTransactionReceipt.mockResolvedValue({
+        status: 'success', gasUsed: 1n, blockNumber: 1n,
+        logs: [
+          {
+            address: CHECKER, logIndex: 0,
+            topics: encodeEventTopics({ abi: PINCHECK_ABI, eventName: 'PinChecked', args: { token: USDC, impl: CHECKER } }),
+            data: encodeAbiParameters([{ type: 'uint256' }], [1n]),
+          },
+          {
+            address: USDC, logIndex: 1,
+            topics: encodeEventTopics({ abi: TOKEN_ABI, eventName: 'Transfer', args: { from: WALLET, to: RECIPIENT } }),
+            data: encodeAbiParameters([{ type: 'uint256' }], [PAYOUT]),
+          },
+        ],
+      });
+
+      const result = pay('run', 'test.csv');
+      if (charged > ONE_USDC) await expect(result).rejects.toThrow(OVER_FEE_ERROR);
+      else await expect(result).resolves.toBeUndefined();
+
+      expect(mocks.client.quoteExecute.mock.invocationCallOrder[1]).toBeLessThan(mocks.client.execute.mock.invocationCallOrder[0]);
+      expect(mocks.recordRun).toHaveBeenCalledWith(mocks.rpc, expect.objectContaining({
+        kind: 'pay:run', status: 'CONFIRMED', transactionHash: HASH,
+        detail: expect.objectContaining({
+          walletBefore: '4.5',
+          chargedUSDC: charged > ONE_USDC ? '1.000001' : '1',
+          feeLimitExceeded: charged > ONE_USDC,
+          settlement: expect.objectContaining({ paymentTransfers: 1 }),
+        }),
+      }));
+    });
+});
+
+describe.each(['grant', 'revoke'] as const)('admin fees for %s', action => {
+  const run = () => action === 'grant' ? grantSession(true) : revokeSession();
+  const quoteMock = action === 'grant' ? mocks.client.quoteGrantSession : mocks.client.quoteRevokeSession;
+  const actionMock = action === 'grant' ? mocks.client.grantSession : mocks.client.revokeSession;
+
+  beforeEach(() => {
+    mocks.signer.mockReturnValueOnce({ address: WALLET });
+    mocks.isValidKey.mockResolvedValue(false);
+  });
+
+  it('rejects a USDC line above the default limit before requesting approval', async () => {
+    quoteMock.mockResolvedValue(adminQuote(ONE_USDC + 1n, USDC.toLowerCase() as typeof USDC));
+
+    await expect(run()).rejects.toThrow('quoted admin USDC fee exceeds ADMIN_FEE_CAP_USDC');
+
+    expect(mocks.guard).not.toHaveBeenCalled();
+    expect(actionMock).not.toHaveBeenCalled();
+  });
+
+  it.each([250_000n, 250_001n])('audits both balances and checks the configured warning boundary at %s units', async drop => {
+    values.ADMIN_FEE_CAP_USDC = '0.25';
+    quoteMock.mockResolvedValue(adminQuote(250_000n));
+    mockBalances([HELD, HELD - drop]);
+    mocks.rpc.getBalance.mockResolvedValueOnce(21n * 10n ** 18n).mockResolvedValueOnce(2n * 10n ** 18n);
+    actionMock.mockResolvedValue({
+      status: action === 'grant' ? 'granted' : 'revoked',
+      transactionHash: HASH, legs: [{ kind: 'account', status: 'CONFIRMED', transactionHash: HASH }],
+    });
+
+    await run();
+
+    const exceeded = drop > 250_000n;
+    expect(mocks.recordRun).toHaveBeenCalledWith(mocks.rpc, expect.objectContaining({
+      kind: `session:${action}`, transactionHash: HASH,
+      detail: expect.objectContaining({
+        walletBefore: { USDC: '5', CELO: '21' },
+        walletAfter: { USDC: exceeded ? '4.749999' : '4.75', CELO: '2' },
+        usdcDrop: exceeded ? '0.250001' : '0.25', feeLimitExceeded: exceeded,
+      }),
+    }));
+    if (exceeded) expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('above ADMIN_FEE_CAP_USDC'));
+    else expect(console.warn).not.toHaveBeenCalled();
+  });
+
+  it('records the balance audit if the admin call throws', async () => {
+    quoteMock.mockResolvedValue(adminQuote(100_000n));
+    mockBalances([HELD, HELD - 100_000n]);
+    mocks.rpc.getBalance.mockResolvedValueOnce(2n * 10n ** 18n).mockResolvedValueOnce(10n ** 18n);
+    actionMock.mockRejectedValue(new Error('Relay status unavailable'));
+
+    await expect(run()).rejects.toThrow('Relay status unavailable');
+
+    expect(mocks.recordRun).toHaveBeenCalledWith(mocks.rpc, expect.objectContaining({
+      kind: `session:${action}`, status: 'SUBMISSION_UNKNOWN',
+      detail: expect.objectContaining({
+        walletBefore: { USDC: '5', CELO: '2' },
+        walletAfter: { USDC: '4.9', CELO: '1' },
+      }),
+    }));
+  });
+});
+
+it('applies the admin cap to the identity operation quoted alongside the first grant', async () => {
+  mocks.signer.mockReturnValueOnce({ address: WALLET });
+  mocks.agentCount.mockResolvedValue(0n);
+  mocks.client.quoteGrantSession.mockResolvedValue(adminQuote(100_000n));
+  mocks.client.quoteExecute.mockResolvedValue(quote(ONE_USDC + 1n));
+
+  await expect(grantSession(true)).rejects.toThrow('quoted admin USDC fee exceeds ADMIN_FEE_CAP_USDC');
+
+  expect(mocks.guard).not.toHaveBeenCalled();
+  expect(mocks.client.grantSession).not.toHaveBeenCalled();
+});
+
+describe('demo balance evidence', () => {
+  beforeEach(() => {
+    mocks.rpc.simulateContract.mockRejectedValue(new Error('ProxyCodehashMismatch'));
+  });
+
+  it('records a reverted attempt with a fee at the cap and no recipient payment', async () => {
+    mockBalances([HELD, HELD, HELD - ONE_USDC], [1n, 1n, 1n]);
+    mocks.client.execute.mockResolvedValue({ status: 'FAILED', statusCode: 500 });
+
+    await expect(pay('mismatch', 'test.csv')).resolves.toBeUndefined();
+
+    expect(mocks.recordRun).toHaveBeenCalledWith(mocks.rpc, expect.objectContaining({
+      kind: 'demo:mismatch', status: 'FAILED', statusCode: 500,
+      detail: expect.objectContaining({
+        recipientUnchanged: true, walletBefore: '5', walletAfter: '4',
+        outcome: 'reverted on-chain, fee charged 1 USDC', chargedUSDC: '1', feeLimitExceeded: false,
+      }),
+    }));
+  });
+
+  it('rejects the demo as evidence if the recipient USDC balance changed', async () => {
+    mockBalances([HELD, HELD, HELD - PAYOUT], [0n, 0n, PAYOUT]);
+    mocks.client.execute.mockResolvedValue({ status: 'FAILED', statusCode: 500 });
+
+    await expect(pay('mismatch', 'test.csv')).rejects.toThrow('Unexpected demo result');
+
+    expect(mocks.recordRun).toHaveBeenCalledWith(mocks.rpc, expect.objectContaining({
+      detail: expect.objectContaining({ recipientUnchanged: false }),
+    }));
+  });
+
+  it('records blocked payment evidence before reporting a revert fee above the cap', async () => {
+    mockBalances([HELD, HELD, HELD - ONE_USDC - 1n], [1n, 1n, 1n]);
+    mocks.client.execute.mockResolvedValue({ status: 'FAILED', statusCode: 500 });
+
+    await expect(pay('mismatch', 'test.csv')).rejects.toThrow(OVER_FEE_ERROR);
+
+    expect(mocks.recordRun).toHaveBeenCalledWith(mocks.rpc, expect.objectContaining({
+      detail: expect.objectContaining({ recipientUnchanged: true, chargedUSDC: '1.000001', feeLimitExceeded: true }),
+    }));
+  });
+
+  it('records a refusal of the fresh quote without attributing a wallet change to relay fees', async () => {
+    mockBalances([HELD, HELD, HELD - 1n], [1n, 1n, 1n]);
+    mocks.client.quoteExecute.mockResolvedValueOnce(quote()).mockRejectedValueOnce(new Error('Simulation reverted'));
+
+    await expect(pay('mismatch', 'test.csv')).resolves.toBeUndefined();
+
+    expect(mocks.client.execute).not.toHaveBeenCalled();
+    expect(mocks.recordRun).toHaveBeenCalledWith(mocks.rpc, expect.objectContaining({
+      status: 'REJECTED_BEFORE_SUBMISSION',
+      detail: expect.objectContaining({ recipientUnchanged: true, phase: 'fresh-quote', walletAfter: '4.999999' }),
+    }));
+    expect(mocks.recordRun.mock.calls[0][1].detail).not.toHaveProperty('chargedUSDC');
+  });
+});

@@ -6,10 +6,10 @@ Run on 21 November 2026 with Node 24.12.0, Vitest 4.1.0, Foundry 1.10.0 and Soli
 | --- | ---: | ---: | ---: |
 | Foundry with Celo RPC | 13 (10 unit, 3 fork) | 0 | 0 |
 | Foundry without a configured RPC | 10 | 0 | 1 fork suite setup |
-| Vitest with network tests enabled | 16 (13 local, 3 network) | 0 | 0 |
-| Vitest default | 13 | 0 | 3 network |
+| Vitest with network tests enabled | 33 (30 local, 3 network) | 0 | 0 |
+| Vitest default | 30 | 0 | 3 network |
 | TypeScript type check and Foundry formatting | Pass | — | — |
-| Local status HTTP smoke check | Pass | — | — |
+| Local status HTTP smoke check from the initial run | Pass | — | — |
 
 ## Commands
 
@@ -17,28 +17,25 @@ Run on 21 November 2026 with Node 24.12.0, Vitest 4.1.0, Foundry 1.10.0 and Soli
 npm run typecheck
 npm test
 forge fmt --root contracts --check
-node --check web/status.js
 
-FOUNDRY_CACHE_PATH="$PWD/contracts/cache" forge test --root contracts \
-  --use "$PWD/.tools/solc-v0.8.24" -vv
+CELO_RPC_URL= FOUNDRY_CACHE_PATH="$PWD/contracts/cache" forge test --root contracts \
+  --offline --use "$PWD/.tools/solc-v0.8.24" -vv
 
 CELO_RPC_URL=https://forno.celo.org FOUNDRY_CACHE_PATH="$PWD/contracts/cache" \
-  sandbox-exec -p '(version 1)(allow default)(deny file-write* (require-not (subpath "/Users/mzee/proxypin")))' \
+  sandbox-exec -p "(version 1)(allow default)(deny file-write* (require-not (subpath \"$PWD\")))" \
   forge test --root contracts --no-storage-caching --offline \
   --use "$PWD/.tools/solc-v0.8.24" -vv
 
-PROXYPIN_NETWORK_TESTS=yes CELO_RPC_URL=https://forno.celo.org npm test
-CELO_RPC_URL=https://forno.celo.org npm run pins:show
-cast gas-price --rpc-url https://forno.celo.org
+PROXYPIN_NETWORK_TESTS=yes CELO_RPC_URL=https://forno.celo.org npm_config_cache="$PWD/.npm-cache" npm test
 ```
 
-The macOS wrapper restricts Forge file writes to this workspace. The RPC-enabled suite runs the fork at block **83,385,240**. It verifies the USDC public getters from a non-admin caller, compares them with the ZeppelinOS slots, and checks the expected code hashes. The suffixes work on both the first check and the USDC transfer. A modified implementation slot causes the check and batch to revert, and the balances stay unchanged. The network suite also reproduces the block header hash at block 83,385,086. The standalone pin inspection matched the baseline at block 83,396,790.
+The macOS wrapper restricts Forge file writes to the checkout. The RPC-enabled suite runs the fork at block **83,385,240**. It verifies the USDC public getters from a non-admin caller, compares them with the ZeppelinOS slots, and checks the expected code hashes. The suffixes work on both the first check and the USDC transfer. A modified implementation slot causes the check and batch to revert, and the balances stay unchanged. The network suite also reproduces the block header hash at block 83,385,086.
 
-An initial Vitest run against PublicNode received HTTP 403 for historical contract reads. A first Forno run received a transient head-block range error. Reading the live snapshot three blocks behind the head resolved that error in the final Forno run.
+The 17 new relay tests use mocked quotes, submissions and balances. They cover fresh quotes after approval, fee observations after confirmed payments, admin quote limits and balance warnings, and recipient-balance evidence for reverted and refused demo attempts. The tests exercised no live relay operations.
 
 ## Gas
 
-The fork harness measured **51,621 gas** around `PinCheck.check(USDC)`. The observed Forno price was 202,500,000,000 wei per gas. This estimates the check at **0.0104532525 CELO**, about **USD 0.000564** at the supplied reference rate of USD 0.054 per CELO. The estimate excludes the rest of the batch, relay fees and KeyStore registration.
+The fork harness measured **51,621 gas** around `PinCheck.check(USDC)`. The previously observed Forno price was 202,500,000,000 wei per gas. At that price, the check costs an estimated **0.0104532525 CELO**, about **USD 0.000564** at the supplied reference rate of USD 0.054 per CELO. The estimate covers the check call alone.
 
 ## Read-only web smoke check
 

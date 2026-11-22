@@ -4,10 +4,10 @@ import {
   encodeErc8004AgentUri, erc8004AgentCount, isAltanaError, serializeSession, signerFromPrivateKey,
   type CallsQuote, type ExecuteResult, type SessionLeg, type SessionQuote,
 } from '@altananetwork/sdk';
-import { formatUnits, isAddressEqual, parseAbi, parseEventLogs, type Address, type Hash } from 'viem';
+import { formatEther, formatUnits, isAddressEqual, parseAbi, parseEventLogs, type Address, type Hash } from 'viem';
 import { attributionCode } from '../attribution.ts';
 import { buildBatch, parsePayouts } from '../batch.ts';
-import { address, CONTROLLER, env, IDENTITY, KEYSTORE, sessionSettings, TOKEN_ABI, USDC, USDT, verifyAltana } from '../config.ts';
+import { address, adminFeeCap, CONTROLLER, env, IDENTITY, KEYSTORE, sessionSettings, TOKEN_ABI, USDC, USDT, verifyAltana } from '../config.ts';
 import { guard } from '../guard.ts';
 import { PINCHECK_ABI, preflight } from '../pins.ts';
 import { json, redact, safeError } from '../report.ts';
@@ -61,16 +61,63 @@ function requireFunded(quote: SessionQuote) {
   if (quote.balances.some(row => !row.sufficient)) throw new Error('Add the funds shown in the quote before continuing.');
 }
 
-async function recordLegs(rpc: Rpc, kind: string, legs: SessionLeg[], primaryHash?: `0x${string}`) {
+function requireAdminFeeLimit(lines: SessionQuote['lines'], cap: bigint, identityQuote?: CallsQuote) {
+  const aboveCap = ({ fee, feeToken }: Pick<SessionQuote['lines'][number], 'fee' | 'feeToken'>) =>
+    fee !== undefined && isAddressEqual(feeToken, USDC) && fee > cap;
+  if (lines.some(aboveCap) || (identityQuote && aboveCap(identityQuote))) {
+    throw new Error('A quoted admin USDC fee exceeds ADMIN_FEE_CAP_USDC.');
+  }
+}
+
+async function recordLegs(rpc: Rpc, run: {
+  kind: string; status: string; transactionHash?: Hash; detail: object;
+}, legs: SessionLeg[]) {
+  const { kind, transactionHash, detail } = run;
+  if (!legs.length || (transactionHash && !legs.some(leg => leg.transactionHash === transactionHash))) {
+    await recordRun(rpc, run);
+  }
   for (const leg of legs) {
     if (leg.rootRegistration) await recordRun(rpc, {
       kind: `${kind}:root`, status: leg.rootRegistration.status, transactionHash: leg.rootRegistration.transactionHash,
-      detail: leg.rootRegistration.reason ? redact(leg.rootRegistration.reason) : undefined,
+      detail: { ...detail, reason: leg.rootRegistration.reason ? redact(leg.rootRegistration.reason) : undefined },
     });
-    await recordRun(rpc, { kind: leg.transactionHash === primaryHash && primaryHash ? kind : `${kind}:${leg.kind}`,
+    await recordRun(rpc, { kind: leg.transactionHash === transactionHash && transactionHash ? kind : `${kind}:${leg.kind}`,
       status: leg.status, transactionHash: leg.transactionHash,
-      detail: leg.reason ? redact(leg.reason) : undefined });
+      detail: { ...detail, reason: leg.reason ? redact(leg.reason) : undefined } });
   }
+}
+
+async function adminAction<T>(context: Context, kind: string, cap: bigint, action: () => Promise<T>) {
+  const { rpc, wallet } = context;
+  const readBalances = () => Promise.all([usdcBalance(rpc, wallet.address), rpc.getBalance({ address: wallet.address })]);
+  const [beforeUSDC, beforeCELO] = await readBalances();
+  const before = { USDC: formatUnits(beforeUSDC, 6), CELO: formatEther(beforeCELO) };
+  const audit = async () => {
+    const balances = await readBalances().catch(error => {
+      console.warn(`WARNING: Could not check wallet balances after ${kind}. Review the wallet before another admin action.`);
+      return { error: safeError(error) };
+    });
+    if ('error' in balances) return { walletBefore: before, feeAuditError: balances.error };
+    const [afterUSDC, afterCELO] = balances;
+    const drop = beforeUSDC - afterUSDC;
+    if (drop > cap) {
+      console.warn(`WARNING: The wallet lost ${formatUnits(drop, 6)} USDC during ${kind}, above ADMIN_FEE_CAP_USDC. Review the run before another admin action.`);
+    }
+    return {
+      walletBefore: before,
+      walletAfter: { USDC: formatUnits(afterUSDC, 6), CELO: formatEther(afterCELO) },
+      usdcDrop: formatUnits(drop, 6),
+      adminFeeLimitUSDC: formatUnits(cap, 6),
+      feeLimitExceeded: drop > cap,
+    };
+  };
+  const result = await action().catch(async error => {
+    const legs = (error as { legs?: SessionLeg[] } | null)?.legs;
+    await recordLegs(rpc, { kind, status: 'SUBMISSION_UNKNOWN', detail: { ...await audit(), error: safeError(error) } },
+      Array.isArray(legs) ? legs : []);
+    throw error;
+  });
+  return { result, detail: await audit() };
 }
 
 // createWallet signs an EIP-7702 authorization and registers it with the relay.
@@ -95,6 +142,7 @@ export async function grantSession(write: boolean) {
   if (existing && await isValidKey(rpc, existing)) throw new Error('Revoke the active saved session before granting another.');
   await preflight(rpc, checker);
   const { weeklyCap, feeCap, hours } = sessionSettings(values);
+  const adminCap = adminFeeCap(values);
   const signer = loadSigner(context, ADMIN_FIELD);
   const sessionSigner = loadSigner(context, SESSION_FIELD);
   const expiry = Math.floor(Date.now() / 1000) + hours * 3600;
@@ -136,13 +184,12 @@ export async function grantSession(write: boolean) {
     ],
     quote: quotePlan(quote), identityQuote,
     weeklyUSDC: formatUnits(weeklyCap, 6), localFeeQuoteLimitUSDC: formatUnits(feeCap, 6),
+    adminFeeQuoteLimitUSDC: formatUnits(adminCap, 6),
     note: 'Altana builds registry and account calldata internally. The weekly USDC cap covers payments and fees.',
   }));
-  if (!write) {
-    show();
-    return;
-  }
   show();
+  requireAdminFeeLimit(quote.lines, adminCap, identityQuote && 'quote' in identityQuote ? identityQuote.quote : undefined);
+  if (!write) return;
   requireFunded(quote);
   if (firstIdentity && (!identityQuote || 'error' in identityQuote || identityQuote.quote.feeTokenDeficit > 0n)) {
     throw new Error('The relay did not provide a funded ERC-8004 registration quote.');
@@ -155,7 +202,8 @@ export async function grantSession(write: boolean) {
     }
   }
   await guard(chainId, values, () => undefined);
-  const result = await client.grantSession(options);
+  const kind = 'session:grant';
+  const { result, detail } = await adminAction(context, kind, adminCap, () => client.grantSession(options));
   if (result.status === 'granted' || result.legs.some(leg => leg.kind === 'account' && leg.status === 'CONFIRMED')) {
     await writeJson(sessionPath, serializeSession(result));
   }
@@ -168,7 +216,7 @@ export async function grantSession(write: boolean) {
       console.log(json({ kind: 'erc8004', status: agent.status, reason: redact(agent.reason) }));
     }
   }
-  await recordLegs(rpc, 'session:grant', result.legs, result.transactionHash);
+  await recordLegs(rpc, { kind, status: result.status, transactionHash: result.transactionHash, detail }, result.legs);
   console.log(json({ status: result.status, permissions: result.permissions }));
   if (result.status !== 'granted') throw new Error('Session grant did not fully confirm.');
 }
@@ -178,8 +226,10 @@ export async function revokeSession() {
   const { rpc, chainId, values, client, wallet } = context;
   const session = await savedSession();
   if (session.walletAddress !== wallet.address) throw new Error('Saved session belongs to another wallet.');
+  const adminCap = adminFeeCap(values);
   const options = { chainId, wallet, signer: loadSigner(context, ADMIN_FIELD), session: session.publicKey, feeToken: USDC };
   const quote = await client.quoteRevokeSession(options);
+  requireAdminFeeLimit(quote.lines, adminCap);
   await guard(chainId, values, () => {
     console.log(json({
       chainId, from: wallet.address,
@@ -188,22 +238,17 @@ export async function revokeSession() {
         { to: KEYSTORE, function: 'revokeKey(address,bytes32)',
           args: [wallet.address, { keyIdFromPublicKeyAddress: context.metadata.sessionAddress }] },
       ],
-      quote: quotePlan(quote), payoutUSDC: '0',
+      quote: quotePlan(quote), payoutUSDC: '0', adminFeeQuoteLimitUSDC: formatUnits(adminCap, 6),
     }));
     requireFunded(quote);
   });
-  try {
-    const result = await client.revokeSession(options);
-    await recordLegs(rpc, 'session:revoke', result.legs, result.transactionHash);
-    if (result.status !== 'revoked' || await isValidKey(rpc, session)) {
-      throw new Error('The session revocation was not fully confirmed.');
-    }
-    console.log('KeyStore isValidKey = false');
-  } catch (error) {
-    const legs = (error as { legs?: SessionLeg[] }).legs;
-    if (Array.isArray(legs)) await recordLegs(rpc, 'session:revoke', legs);
-    throw error;
+  const kind = 'session:revoke';
+  const { result, detail } = await adminAction(context, kind, adminCap, () => client.revokeSession(options));
+  await recordLegs(rpc, { kind, status: result.status, transactionHash: result.transactionHash, detail }, result.legs);
+  if (result.status !== 'revoked' || await isValidKey(rpc, session)) {
+    throw new Error('The session revocation was not fully confirmed.');
   }
+  console.log('KeyStore isValidKey = false');
 }
 
 function refusedBeforeInclusion(result: ExecuteResult) {
@@ -236,6 +281,17 @@ function checkQuote(quote: CallsQuote, total: bigint, cap: bigint, feeCap: bigin
   if (quote.feeTokenDeficit > 0n || held < total + quote.fee) {
     throw new Error('The wallet needs more USDC for these payments and the quoted fee.');
   }
+}
+
+const FEE_LIMIT_EXCEEDED = 'Relay charged more than the local fee limit. Stop and run npm run session:revoke.';
+
+async function revertedOnChain(rpc: Rpc, result: ExecuteResult) {
+  if (result.status !== 'FAILED') return false;
+  // SDK 1.1.0 can report an on-chain revert without returning its receipt hash.
+  if (result.statusCode !== undefined) return result.statusCode >= 500 && result.statusCode < 600;
+  if (!result.transactionHash) return false;
+  return rpc.getTransactionReceipt({ hash: result.transactionHash })
+    .then(receipt => receipt.status === 'reverted', () => false);
 }
 
 export async function pay(mode: 'plan' | 'run' | 'mismatch' | 'revoked', path: string) {
@@ -271,13 +327,28 @@ export async function pay(mode: 'plan' | 'run' | 'mismatch' | 'revoked', path: s
   }
   const session = deserializeSession(stored, loadSigner(context, SESSION_FIELD));
   const kind = mode === 'mismatch' ? 'demo:mismatch' : mode === 'revoked' ? 'agent:try-after-revoke' : 'pay:run';
-  const before = await usdcBalance(rpc, wallet.address);
-  const recipientBefore = demo ? await usdcBalance(rpc, payouts[0].to) : undefined;
-  const afterDemo = async () => {
+  let before = await usdcBalance(rpc, wallet.address);
+  let recipientBefore = demo ? await usdcBalance(rpc, payouts[0].to) : undefined;
+  const afterDemo = async (reverted = false) => {
     const [after, recipientAfter] = await Promise.all([usdcBalance(rpc, wallet.address), usdcBalance(rpc, payouts[0].to)]);
+    const recipientUnchanged = recipientBefore === recipientAfter;
+    const drop = before - after;
+    const fee = reverted && recipientUnchanged && drop >= 0n ? formatUnits(drop, 6) : undefined;
     return { walletBefore: formatUnits(before, 6), walletAfter: formatUnits(after, 6),
       recipientBefore: formatUnits(recipientBefore!, 6), recipientAfter: formatUnits(recipientAfter, 6),
-      balancesUnchanged: before === after && recipientBefore === recipientAfter, isValidKey: await isValidKey(rpc, stored) };
+      recipientUnchanged, isValidKey: await isValidKey(rpc, stored),
+      ...(reverted ? {
+        outcome: fee === undefined ? 'reverted on-chain' : `reverted on-chain, fee charged ${fee} USDC`,
+        chargedUSDC: fee, feeLimitExceeded: fee !== undefined && drop > config.feeCap,
+      } : {}),
+    };
+  };
+  const recordDemoQuoteRefusal = async (error: unknown, phase: string, plan: object) => {
+    const reason = safeError(error);
+    console.log(json({ ...plan, relayQuote: 'refused', reason, phase }));
+    const detail = { ...(await afterDemo()), reason, phase };
+    await recordRun(rpc, { kind, status: 'REJECTED_BEFORE_SUBMISSION', detail });
+    if (!detail.recipientUnchanged) throw new Error('Recipient USDC balance changed during the demo.');
   };
 
   for (const includeSuffix of [true, false]) {
@@ -296,11 +367,7 @@ export async function pay(mode: 'plan' | 'run' | 'mismatch' | 'revoked', path: s
       quote = await client.quoteExecute(options);
     } catch (error) {
       if (demo && expectedQuoteRejection(error)) {
-        console.log(json({ ...plan, relayQuote: 'refused', reason: safeError(error) }));
-        const detail = { ...(await afterDemo()), reason: safeError(error), phase: 'quote' };
-        await recordRun(rpc, { kind, status: 'REJECTED_BEFORE_SUBMISSION', detail });
-        if (!detail.balancesUnchanged) throw new Error('USDC balances changed during the demo.');
-        return;
+        return recordDemoQuoteRefusal(error, 'quote', plan);
       }
       if (!demo && includeSuffix && permissionRefusal(error)) {
         console.warn('Tagged inner calls were rejected during quoting. Trying a quote without inner tags.');
@@ -319,6 +386,24 @@ export async function pay(mode: 'plan' | 'run' | 'mismatch' | 'revoked', path: s
     await guard(chainId, values, show);
     if (mode !== 'revoked') await preflight(rpc, checker);
     if (mode === 'mismatch') await mismatchReady(rpc, checker);
+    [before, recipientBefore] = await Promise.all([
+      usdcBalance(rpc, wallet.address),
+      demo ? usdcBalance(rpc, payouts[0].to) : undefined,
+    ]);
+    let freshQuote: CallsQuote;
+    try {
+      freshQuote = await client.quoteExecute(options);
+    } catch (error) {
+      if (demo && expectedQuoteRejection(error)) {
+        return recordDemoQuoteRefusal(error, 'fresh-quote', plan);
+      }
+      if (!demo && includeSuffix && permissionRefusal(error)) {
+        console.warn('Tagged inner calls were rejected during the fresh quote. A new plan requires approval.');
+        continue;
+      }
+      throw error;
+    }
+    checkQuote(freshQuote, total, cap, config.feeCap, before);
     let result: ExecuteResult;
     try {
       result = await client.execute(options);
@@ -328,7 +413,7 @@ export async function pay(mode: 'plan' | 'run' | 'mismatch' | 'revoked', path: s
       await recordRun(rpc, { kind, status: statusCode ? 'REJECTED_BEFORE_INCLUSION' : 'SUBMISSION_UNKNOWN',
         statusCode, detail: { taggedInnerCalls: includeSuffix, reason: safeError(error), ...evidence } });
       if (demo && statusCode) {
-        if (!evidence?.balancesUnchanged) throw new Error('USDC balances changed during the demo.');
+        if (!evidence?.recipientUnchanged) throw new Error('Recipient USDC balance changed during the demo.');
         return;
       }
       if (!demo && includeSuffix && statusCode) {
@@ -337,17 +422,30 @@ export async function pay(mode: 'plan' | 'run' | 'mismatch' | 'revoked', path: s
       }
       throw error;
     }
-    const evidence = demo ? await afterDemo() : undefined;
+    const evidence = demo ? await afterDemo(await revertedOnChain(rpc, result)) : undefined;
     const settlement = result.status === 'CONFIRMED' && result.transactionHash && !demo
       ? await paymentReceipt(rpc, result.transactionHash, checker, wallet.address, payouts)
         .catch(error => ({ error: safeError(error) }))
       : undefined;
+    const feeAudit = mode === 'run' && result.status === 'CONFIRMED'
+      ? await usdcBalance(rpc, wallet.address).then(after => {
+        const charged = before - after - total;
+        return { walletBefore: formatUnits(before, 6), walletAfter: formatUnits(after, 6),
+          chargedUSDC: formatUnits(charged, 6), feeLimitExceeded: charged > config.feeCap };
+      }, error => ({ feeAuditError: safeError(error) }))
+      : undefined;
     await recordRun(rpc, { kind, status: result.status, transactionHash: result.transactionHash,
-      statusCode: result.statusCode, detail: { taggedInnerCalls: includeSuffix, ...evidence, settlement } });
+      statusCode: result.statusCode, detail: { taggedInnerCalls: includeSuffix, ...evidence, settlement, ...feeAudit } });
+    if (evidence?.feeLimitExceeded || (feeAudit && 'feeLimitExceeded' in feeAudit && feeAudit.feeLimitExceeded)) {
+      throw new Error(FEE_LIMIT_EXCEEDED);
+    }
+    if (feeAudit && 'feeAuditError' in feeAudit) {
+      throw new Error('Could not check the USDC fee after confirmation. Review the saved run before any retry.');
+    }
     if (!demo && result.status === 'CONFIRMED' && (!settlement || 'error' in settlement)) {
       throw new Error('The relay reported confirmation. Check the saved run to verify settlement before any retry.');
     }
-    if (demo && (result.status === 'CONFIRMED' || !evidence?.balancesUnchanged)) {
+    if (demo && (result.status === 'CONFIRMED' || !evidence?.recipientUnchanged)) {
       throw new Error('Unexpected demo result. Inspect the receipt and balances.');
     }
     if (!demo && includeSuffix && refusedBeforeInclusion(result)) {

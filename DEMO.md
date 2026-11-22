@@ -2,6 +2,8 @@
 
 Run these steps in the repository as the wallet owner. The signing commands show a plan and require `PROXYPIN_ALLOW_MAINNET=yes` and an interactive `42220`. Use the Celo mainnet address printed by the key command throughout.
 
+Altana SDK 1.1.0 re-prices at execute. ProxyPin checks a fresh quote after approval, and the SDK sets the signed maximum from its own pricing. The weekly cap is the on-chain bound for session payments and their USDC fees. Admin-signed grant and revoke fees are bounded only by the wallet balance, so fund the wallet with demo amounts only.
+
 1. Install and build, then create the keys.
 
    ```sh
@@ -10,9 +12,9 @@ Run these steps in the repository as the wallet owner. The signing commands show
    npm run keys:new
    ```
 
-   Set `PROXYPIN_REPO_SLUG` and the assigned `ATTRIBUTION_CODE` in `.env`. Set `PROXYPIN_ALLOW_MAINNET=yes`. Confirm the enrollment details on the [event page](https://loops.house/agents-open-for-business).
+   Create the public repository and enroll on Loops before running `npm run deploy:pincheck`. Set `PROXYPIN_REPO_SLUG` and the assigned `ATTRIBUTION_CODE` in `.env`. Set `PROXYPIN_ALLOW_MAINNET=yes`. [Loops event page](https://loops.house/agents-open-for-business)
 
-2. Fund the wallet on Celo. Start with 3–5 USDC for the demo. Use the deployment estimate for the initial CELO gas budget and top up to the grant quote before confirming the grant. Keep some CELO for the direct transactions and enough USDC for the payout and relay quotes.
+2. Fund the wallet on Celo. KeyStore registration is about 9.3 CELO per key (oracle-priced, about USD 0.50). The first grant needs two keys and a 10% margin that is refunded. Hold about 21 CELO for registration plus about 0.2 CELO for direct transactions. A balance of 5 USDC covers the demo. Confirm these estimates against the live quotes before sending.
 
    ```sh
    npm run deploy:plan
@@ -55,7 +57,7 @@ Run these steps in the repository as the wallet owner. The signing commands show
    npm run demo:mismatch -- demo-payout.csv
    ```
 
-   Show the before and after USDC balances. A quote rejection has no submission. An execute rejection without a receipt has no inclusion when the relay reports a pre-inclusion status. An included attempt has a transaction hash. Record the observed outcome and check the receipt and balances. The fork test separately demonstrates an actual USDC implementation-slot change.
+   Show the before and after USDC balances. An unchanged recipient balance is the payment-blocked evidence. An on-chain revert can still charge the wallet a relay fee. A quote refusal stops submission, and a pre-inclusion relay rejection can return without a receipt. Record the relay status and inspect the receipt when a transaction hash is available. The fork test separately demonstrates an actual USDC implementation-slot change.
 
 7. Revoke and attempt the tiny payout again before the original expiry.
 
@@ -84,3 +86,5 @@ Run these steps in the repository as the wallet owner. The signing commands show
    ```
 
    Substitute both addresses before running. Add the resulting public links and IDs to the README placeholders.
+
+10. Remove `PROXYPIN_ALLOW_MAINNET=yes` from `.env`.

@@ -98,3 +98,7 @@ export function sessionSettings(values = env()) {
     hours,
   };
 }
+
+export function adminFeeCap(values = env()) {
+  return usdcUnits(values.ADMIN_FEE_CAP_USDC || '1', 'Admin fee cap');
+}
