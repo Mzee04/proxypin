@@ -1,0 +1,41 @@
+{
+  "name": "proxypin",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "keys:new": "tsx agent/src/cli/index.ts keys:new",
+    "status": "tsx agent/src/cli/index.ts status",
+    "pins:show": "tsx agent/src/cli/index.ts pins:show",
+    "deploy:plan": "tsx agent/src/cli/index.ts deploy:plan",
+    "deploy:pincheck": "tsx agent/src/cli/index.ts deploy:pincheck",
+    "pins:set": "tsx agent/src/cli/index.ts pins:set",
+    "pins:clear": "tsx agent/src/cli/index.ts pins:clear",
+    "session:prepare": "tsx agent/src/cli/index.ts session:prepare",
+    "session:plan": "tsx agent/src/cli/index.ts session:plan",
+    "session:grant": "tsx agent/src/cli/index.ts session:grant",
+    "pay:plan": "tsx agent/src/cli/index.ts pay:plan",
+    "pay:run": "tsx agent/src/cli/index.ts pay:run",
+    "demo:pin": "tsx agent/src/cli/index.ts demo:pin",
+    "demo:mismatch": "tsx agent/src/cli/index.ts demo:mismatch",
+    "session:revoke": "tsx agent/src/cli/index.ts session:revoke",
+    "agent:try-after-revoke": "tsx agent/src/cli/index.ts agent:try-after-revoke",
+    "tags:verify": "tsx agent/src/cli/index.ts tags:verify",
+    "web": "tsx web/server.ts"
+  },
+  "dependencies": {
+    "@altananetwork/sdk": "1.1.0",
+    "@celo/attribution-tags": "0.5.0",
+    "viem": "2.58.4"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "4.1.0"
+  }
+}

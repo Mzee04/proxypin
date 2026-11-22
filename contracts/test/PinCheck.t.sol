@@ -63,9 +63,11 @@ contract PinCheckTest {
     function testProxyCodehashMismatch() public {
         pin.proxyCodehash = bytes32(0);
         checker.setPin(address(proxy), pin);
-        vm.expectRevert(abi.encodeWithSelector(
-            PinCheck.ProxyCodehashMismatch.selector, address(proxy), bytes32(0), address(proxy).codehash
-        ));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                PinCheck.ProxyCodehashMismatch.selector, address(proxy), bytes32(0), address(proxy).codehash
+            )
+        );
         checker.check(address(proxy));
     }
 
@@ -85,9 +87,11 @@ contract PinCheckTest {
     function testImplCodehashMismatch() public {
         pin.implCodehash = bytes32(0);
         checker.setPin(address(proxy), pin);
-        vm.expectRevert(abi.encodeWithSelector(
-            PinCheck.ImplCodehashMismatch.selector, address(proxy), bytes32(0), address(impl).codehash
-        ));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                PinCheck.ImplCodehashMismatch.selector, address(proxy), bytes32(0), address(impl).codehash
+            )
+        );
         checker.check(address(proxy));
     }
 
@@ -108,7 +112,9 @@ contract PinCheckTest {
         calls[2] = AtomicBatcher.Call(address(proxy), abi.encodeCall(proxy.transfer, (address(102), 30)));
         address replacement = address(new MockImpl());
         proxy.setImplementation(replacement);
-        vm.expectRevert(abi.encodeWithSelector(PinCheck.ImplMismatch.selector, address(proxy), address(impl), replacement));
+        vm.expectRevert(
+            abi.encodeWithSelector(PinCheck.ImplMismatch.selector, address(proxy), address(impl), replacement)
+        );
         batcher.execute(calls);
         require(proxy.balanceOf(address(batcher)) == 100, "sender balance changed");
         require(proxy.balanceOf(address(101)) == 0 && proxy.balanceOf(address(102)) == 0, "recipient balance changed");

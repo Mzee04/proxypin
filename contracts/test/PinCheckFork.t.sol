@@ -73,8 +73,10 @@ contract PinCheckForkTest {
         calls[0] = AtomicBatcher.Call(address(checker), bytes.concat(abi.encodeCall(checker.check, (USDC)), SUFFIX));
         calls[1] = AtomicBatcher.Call(USDC, bytes.concat(abi.encodeCall(token.transfer, (recipient, 1)), SUFFIX));
         batcher.execute(calls);
-        require(token.balanceOf(address(batcher)) == 1 && token.balanceOf(recipient) == recipientBefore + 1,
-            "suffixed transfer did not settle");
+        require(
+            token.balanceOf(address(batcher)) == 1 && token.balanceOf(recipient) == recipientBefore + 1,
+            "suffixed transfer did not settle"
+        );
 
         address replacement = address(new MockImpl());
         vm.store(USDC, ZOS_IMPL, bytes32(uint256(uint160(replacement))));
@@ -84,7 +86,9 @@ contract PinCheckForkTest {
         vm.expectRevert(errorData);
         batcher.execute(calls);
         vm.store(USDC, ZOS_IMPL, bytes32(uint256(uint160(IMPL))));
-        require(token.balanceOf(address(batcher)) == 1 && token.balanceOf(recipient) == recipientBefore + 1,
-            "upgrade batch changed balances");
+        require(
+            token.balanceOf(address(batcher)) == 1 && token.balanceOf(recipient) == recipientBefore + 1,
+            "upgrade batch changed balances"
+        );
     }
 }

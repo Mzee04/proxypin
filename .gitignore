@@ -8,3 +8,8 @@ node_modules/
 
 .npm-cache/
 .tools/
+
+data/.write.lock
+data/.*.tmp
+payouts.csv
+demo-payout.csv
