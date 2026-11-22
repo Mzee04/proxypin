@@ -5,3 +5,6 @@ broadcast/
 cache/
 out/
 node_modules/
+
+.npm-cache/
+.tools/
