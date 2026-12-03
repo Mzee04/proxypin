@@ -101,18 +101,25 @@ Inner-call tags sit inside relayed payment transactions before the end of the ou
 
 Named user — pending (who they are, how they were reached, the job done, payment transaction hash)
 
-- [ ] Altana wallet on Celo mainnet — wallet link pending
-- [ ] Session key with a weekly USDC cap, a contract allowlist for `PinCheck.check` and `USDC.transfer`, and an expiry shown in the demo — demo link pending
+- [x] Altana wallet on Celo mainnet — [0xe64FAA6682f6adeaC39323B05094CEE843Fe9718](https://celoscan.io/address/0xe64FAA6682f6adeaC39323B05094CEE843Fe9718)
+- [x] Session key with a 3 USDC weekly cap, a contract allowlist for `PinCheck.check` and `USDC.transfer`, and a 72-hour expiry — session key `0xCa44Fb689D6FFE83006dbDA8415529418E3De590`, grant [0x3ddc9bde…0853](https://celoscan.io/tx/0x3ddc9bde15ffc2ad8ccd6af0851182ac266346336e766322d32178e67e580853); demo link pending
 - [ ] Revoke transaction and the agent being stopped — transaction and demo links pending
-- [ ] ERC-8004 identity registered from the wallet — identity link pending
+- [x] ERC-8004 identity registered from the wallet — agent ID **10235**, registry tx [0x9422c13a…2a9a](https://celoscan.io/tx/0x9422c13a1a14a7fc8e10184d3f677b7ef4255a7713a70dbe657ed17574332a9a), [8004scan](https://8004scan.io/agents/celo/10235)
 
 ## Demo placeholders
 
 - Live URL — pending
 - Demo video — pending
-- Celo mainnet transaction hashes — pending
-- ERC-8004 agent ID — pending
-- KeyStore wallet address for Altana XP — pending
+- PinCheck contract — [0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19](https://celoscan.io/address/0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19), Sourcify **exact match** ([repo.sourcify.dev](https://repo.sourcify.dev/42220/0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19))
+- Celo mainnet transaction hashes:
+  - Deploy PinCheck (attribution `celo_036f1d881df3` verified): [0xf3e8d449…987d](https://celoscan.io/tx/0xf3e8d449d983a2723454b244878541ce741d78b7d9a18f97a88ad34c419a987d)
+  - Set USDC pin (attribution verified): [0xffa28d3e…60bf](https://celoscan.io/tx/0xffa28d3e4aa70fcb434395fc630ffdd5674051f311359053fb8afaceef8760bf)
+  - Session grant with KeyStore registration (relay-built, no attribution marker): [0x3ddc9bde…0853](https://celoscan.io/tx/0x3ddc9bde15ffc2ad8ccd6af0851182ac266346336e766322d32178e67e580853)
+  - ERC-8004 registration (relay-built, no attribution marker): [0x9422c13a…2a9a](https://celoscan.io/tx/0x9422c13a1a14a7fc8e10184d3f677b7ef4255a7713a70dbe657ed17574332a9a)
+  - Deliberately mismatched USD₮ demo pin (attribution verified): [0x102ec99c…5cbf](https://celoscan.io/tx/0x102ec99c7c3a223f8e084e24891eab3551903bf50dada99d15c9bf134aae5cbf)
+  - Contractor payout, blocked mismatch attempt, revoke and post-revoke attempt — pending
+- ERC-8004 agent ID — 10235
+- KeyStore wallet address for Altana XP — 0xe64FAA6682f6adeaC39323B05094CEE843Fe9718
 
 ## Next steps
 
