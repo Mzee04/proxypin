@@ -65,7 +65,8 @@ function show(data) {
 
   const safety = select('safety');
   safety.replaceChildren();
-  const mode = data.safety?.mode === 'v2-strict-router' ? 'v2 strict router' : 'v1 atomic batch';
+  const mode = data.safety?.mode === 'v2-strict-router' ? 'v2 strict router'
+    : data.safety?.mode === 'router-unverified' ? 'router not verified' : 'v1 atomic batch';
   select('subtitle').textContent = `Celo mainnet · ${mode}`;
   safety.append(element('p', mode, 'badge'));
   if (data.safety?.error) safety.append(element('p', data.safety.error, 'bad'));
@@ -99,14 +100,7 @@ function show(data) {
     preview.append(element('p', batch.template ? `Template · ${batch.source}` : `Source · ${batch.source || 'none'}`, 'muted'));
     if (batch.note) preview.append(element('p', batch.note));
     if (batch.error) preview.append(element('p', batch.error, 'bad'));
-    if (batch.totalUSDC) preview.append(element('p', `Total ${batch.totalUSDC} USDC`, 'good'));
-    if (batch.payouts?.length) {
-      for (const payout of batch.payouts) {
-        const line = element('div', '', 'row');
-        line.append(element('span', `${payout.name} · ${payout.to}`), element('span', `${payout.amountUSDC} USDC`));
-        preview.append(line);
-      }
-    }
+    if (batch.totalUSDC) preview.append(element('p', `${batch.count ?? 0} payouts · total ${batch.totalUSDC} USDC`, 'good'));
   }
 
   const proofs = select('proofs');

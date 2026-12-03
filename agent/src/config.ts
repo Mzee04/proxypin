@@ -40,18 +40,10 @@ export function publicEnvFrom(source: string, processEnv: NodeJS.ProcessEnv = {}
   return file;
 }
 
-/// One named secret from an env file. The other key is not returned.
+/// One named secret, using Node's env parser. The other key is not returned.
 export function readSecretFrom(source: string, field: typeof SECRET_FIELDS[number]) {
-  for (const line of source.split(/\r?\n/)) {
-    const match = line.match(/^\s*(?:export\s+)?([A-Za-z0-9_]+)\s*=\s*(.*?)\s*$/);
-    if (!match || match[1] !== field) continue;
-    let value = match[2];
-    if ((value.startsWith('"') && value.endsWith('"') && value.length >= 2) ||
-        (value.startsWith("'") && value.endsWith("'") && value.length >= 2)) {
-      value = value.slice(1, -1);
-    }
-    return value;
-  }
+  const value = parseEnv(source)[field];
+  return value || undefined;
 }
 
 export function readSecret(field: typeof SECRET_FIELDS[number]) {

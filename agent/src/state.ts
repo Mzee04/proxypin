@@ -1,14 +1,15 @@
 import { mkdir, open, readdir, unlink } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { agentPageUrl, type SerializedSession } from '@altananetwork/sdk';
-import { formatEther, formatUnits, keccak256, parseAbi, type Address, type Hash, type PublicClient } from 'viem';
+import { formatEther, formatUnits, isAddressEqual, keccak256, parseAbi, type Address, type Hash, type PublicClient } from 'viem';
 import { inspectTags } from './attribution.ts';
 import { address, env, KEYSTORE, publicClient, ROOT, sessionSettings, TOKEN_ABI, USDC, verifyChain } from './config.ts';
 import { readJson, writeJson } from './jsonFile.ts';
 import { createBatchStore } from './ledger.ts';
 import { livePin, pinDifferences, storedPin } from './pins.ts';
 import { json, safeError } from './report.ts';
-import { batchPreview, proofLinks, safetyReport } from './safety.ts';
+import { assertDeployedRouter, ROUTER_PAY_SIGNATURE } from './router.ts';
+import { batchPreview, proofLinks, safetyReport, type RouterCheck } from './safety.ts';
 
 export { readJson, writeJson };
 
@@ -33,13 +34,25 @@ export const identityPath = new URL('agent.json', data);
 export const revokeTargetPath = new URL('revoke-target.json', data);
 export const writeLockPath = new URL('.write.lock', data);
 export const revokeLockPath = new URL('.revoke.lock', data);
+export const stopGatePath = new URL('.stop.gate', data);
 const batches = createBatchStore(new URL('batches/', data));
 export const prepareBatch = batches.prepare.bind(batches);
 export const finishBatch = batches.finish.bind(batches);
 
-export function selectRevokeTarget(dedicated?: SerializedSession, session?: SerializedSession) {
-  if (dedicated?.walletAddress && dedicated.publicKey) return { source: 'revoke-target' as const, session: dedicated };
-  if (session?.walletAddress && session.publicKey) return { source: 'session' as const, session };
+export type SavedSession = SerializedSession & { generation?: number };
+
+export function selectRevokeTarget(dedicated?: SavedSession, session?: SavedSession) {
+  const dedicatedOk = Boolean(dedicated?.walletAddress && dedicated.publicKey);
+  const sessionOk = Boolean(session?.walletAddress && session.publicKey);
+  if (dedicatedOk && sessionOk && dedicated!.publicKey !== session!.publicKey) {
+    const dedicatedGeneration = dedicated!.generation ?? 0;
+    const sessionGeneration = session!.generation ?? 0;
+    if (sessionGeneration > dedicatedGeneration) return { source: 'session' as const, session: session! };
+    if (dedicatedGeneration > sessionGeneration) return { source: 'revoke-target' as const, session: dedicated! };
+    throw new Error('Revoke target and session.json name different keys with the same generation. Reconcile those files before revoking.');
+  }
+  if (dedicatedOk) return { source: 'revoke-target' as const, session: dedicated! };
+  if (sessionOk) return { source: 'session' as const, session: session! };
   throw new Error('No saved session. Run npm run session:grant first.');
 }
 
@@ -113,7 +126,16 @@ export function withWriteLock<T>(work: () => Promise<T>) {
 }
 
 export function withRevokeLock<T>(work: () => Promise<T>) {
-  return withFileLock(revokeLockPath, 'Another emergency stop is active. If it stopped unexpectedly, confirm the session and the router allowance before clearing data/.revoke.lock.', work);
+  return withFileLock(stopGatePath, 'A payment submission is in progress. The emergency stop continues when that submission settles.', () =>
+    withFileLock(revokeLockPath, 'Another emergency stop is active. If it stopped unexpectedly, confirm the session and the router allowance before clearing data/.revoke.lock.', work));
+}
+
+/// Holds the stop gate for the submission itself so revoke cannot start in the gap before execute.
+export function submitPayment<T>(execute: () => Promise<T>) {
+  return withFileLock(stopGatePath, 'An emergency stop is starting. Payment was not submitted.', async () => {
+    if (await lockHeld(revokeLockPath)) throw new Error('Emergency revoke is in progress. Payment is paused.');
+    return execute();
+  });
 }
 
 export function revokeInProgress() {
@@ -144,6 +166,27 @@ export async function recentRuns(limit = 12) {
   return { lastRuns: entries.slice(0, limit), revoke: entries.find(run => run?.kind === 'session:revoke' && run.transactionHash) };
 }
 
+async function readRouterCheck(
+  rpc: PublicClient,
+  config: Record<string, string | undefined>,
+  session: SerializedSession | undefined,
+): Promise<RouterCheck> {
+  if (!config.PINCHECK_ROUTER_ADDRESS?.trim()) {
+    return { bytecodeMatches: false, sessionRouterOnly: false, sessionSaved: Boolean(session) };
+  }
+  try {
+    const router = address(config.PINCHECK_ROUTER_ADDRESS, 'PinCheckRouter');
+    const checker = address(config.PINCHECK_ADDRESS, 'PinCheck');
+    await assertDeployedRouter(rpc, router, checker);
+    const calls = session?.permissions.calls ?? [];
+    const only = calls.length === 1 && 'to' in calls[0] && 'signature' in calls[0]
+      && Boolean(calls[0].to && isAddressEqual(calls[0].to, router) && calls[0].signature === ROUTER_PAY_SIGNATURE);
+    return { bytecodeMatches: true, sessionRouterOnly: only, sessionSaved: Boolean(session) };
+  } catch (error) {
+    return { bytecodeMatches: false, sessionRouterOnly: false, sessionSaved: Boolean(session), error: safeError(error) };
+  }
+}
+
 export async function status() {
   const rpc = publicClient();
   await verifyChain(rpc);
@@ -167,8 +210,19 @@ export async function status() {
       pin = { ...live, error: safeError(error) };
     }
   }
-  const safety = safetyReport(config, wallet, { writeLock, revokeLock: emergencyLock });
-  const weeklyCap = safety.weeklyCapUSDC ? sessionSettings(config).weeklyCap : 0n;
+  const routerCheck = await readRouterCheck(rpc, config, session);
+  const safety = safetyReport(config, wallet, { writeLock, revokeLock: emergencyLock }, routerCheck);
+  let weeklyCap = safety.weeklyCapUSDC ? sessionSettings(config).weeklyCap : 0n;
+  const spend = session?.permissions.spend?.find(item =>
+    item.period === 'week' && Boolean(item.token && isAddressEqual(item.token, USDC)));
+  if (spend) {
+    try {
+      const limit = BigInt(spend.limit);
+      if (limit < weeklyCap) weeklyCap = limit;
+    } catch {
+      weeklyCap = 0n;
+    }
+  }
   return {
     chain: 42220,
     wallet: wallet?.wallet,

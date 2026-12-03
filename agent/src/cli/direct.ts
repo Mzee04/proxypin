@@ -10,7 +10,7 @@ import { address, env, publicClient, requireCode, ROOT, rpcUrl, sessionSettings,
 import { guard } from '../guard.ts';
 import { BASELINE, livePin, PINCHECK_ABI, requireMatchingPin, type Pin } from '../pins.ts';
 import { json } from '../report.ts';
-import { ALLOWANCE_ABI, ROUTER_ABI, sessionCalls } from '../router.ts';
+import { ALLOWANCE_ABI, assertDeployedRouter, ROUTER_ABI, sessionCalls } from '../router.ts';
 import { readJson, recordRun, walletMetadata } from '../state.ts';
 import { ADMIN_FIELD, signingKey } from './keys.ts';
 
@@ -136,12 +136,7 @@ async function boundRouter(context: Awaited<ReturnType<typeof directContext>>) {
   const checker = address(values.PINCHECK_ADDRESS, 'PinCheck');
   const router = address(values.PINCHECK_ROUTER_ADDRESS, 'PinCheckRouter');
   await checkerOwner(rpc, checker, metadata.wallet);
-  await requireCode(rpc, router, 'PinCheckRouter');
-  const [boundChecker, token] = await Promise.all([
-    rpc.readContract({ address: router, abi: ROUTER_ABI, functionName: 'checker' }),
-    rpc.readContract({ address: router, abi: ROUTER_ABI, functionName: 'token' }),
-  ]);
-  if (boundChecker !== checker || token !== USDC) throw new Error('PinCheckRouter token or checker does not match this deployment.');
+  await assertDeployedRouter(rpc, router, checker);
   return { checker, router };
 }
 

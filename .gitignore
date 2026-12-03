@@ -11,6 +11,7 @@ node_modules/
 
 data/.write.lock
 data/.revoke.lock
+data/.stop.gate
 data/.*.tmp
 data/batches/
 dist/

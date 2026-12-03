@@ -34,6 +34,15 @@ describe('key isolation', () => {
     expect(pub.ALTANA_ADMIN_PRIVATE_KEY).toBeUndefined();
     expect(pub.AGENT_SESSION_PRIVATE_KEY).toBeUndefined();
   });
+
+  it('follows parseEnv for comments and repeated assignments', () => {
+    const commented = `ALTANA_ADMIN_PRIVATE_KEY="${admin}" # operator note\nAGENT_SESSION_PRIVATE_KEY=${session} # keep`;
+    expect(readSecretFrom(commented, 'ALTANA_ADMIN_PRIVATE_KEY')).toBe(admin);
+    expect(readSecretFrom(commented, 'AGENT_SESSION_PRIVATE_KEY')).toBe(session);
+    const repeated = `ALTANA_ADMIN_PRIVATE_KEY=\nALTANA_ADMIN_PRIVATE_KEY=${admin}\nAGENT_SESSION_PRIVATE_KEY=${session}`;
+    expect(readSecretFrom(repeated, 'ALTANA_ADMIN_PRIVATE_KEY')).toBe(admin);
+    expect(readSecretFrom(`ALTANA_ADMIN_PRIVATE_KEY=${admin}\nALTANA_ADMIN_PRIVATE_KEY=\n`, 'ALTANA_ADMIN_PRIVATE_KEY')).toBeUndefined();
+  });
 });
 
 describe('session permissions', () => {

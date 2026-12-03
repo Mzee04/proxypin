@@ -1,4 +1,4 @@
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readdir } from 'node:fs/promises';
 import { encodeAbiParameters, keccak256, parseAbiParameters, type Address, type Hash, type Hex } from 'viem';
 import { readJson, writeJson } from './jsonFile.ts';
 import type { Pin } from './pins.ts';
@@ -76,6 +76,13 @@ export function batchBlocksRetry(status: string) {
   return BLOCKING_BATCH_STATUSES.has(status);
 }
 
+const UNRESOLVED_BATCH_STATUSES = new Set(['INTENT', 'SUBMITTED', 'SUBMISSION_UNKNOWN', 'PENDING_OR_UNKNOWN']);
+
+function samePayoutList(left: BatchRecord['payouts'], right: BatchRecord['payouts']) {
+  return left.length === right.length && left.every((row, index) =>
+    row.to.toLowerCase() === right[index]?.to.toLowerCase() && row.amount === right[index]?.amount);
+}
+
 function batchPath(directory: URL, batchId: Hex) {
   if (!/^0x[0-9a-f]{64}$/i.test(batchId)) throw new Error('Invalid batch id.');
   return new URL(`${batchId.toLowerCase()}.json`, directory);
@@ -88,6 +95,20 @@ export function createBatchStore(directory: URL) {
     },
     async prepare(record: BatchRecord) {
       await mkdir(directory, { recursive: true, mode: 0o700 });
+      const names = await readdir(directory).catch(error => {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        return [] as string[];
+      });
+      for (const name of names) {
+        if (!/^0x[0-9a-f]{64}\.json$/i.test(name)) continue;
+        const other = await readJson<BatchRecord>(new URL(name, directory));
+        if (!other || other.batchId.toLowerCase() === record.batchId.toLowerCase()) continue;
+        if (!UNRESOLVED_BATCH_STATUSES.has(other.status)) continue;
+        if (other.wallet.toLowerCase() === record.wallet.toLowerCase() && other.pinToken.toLowerCase() === record.pinToken.toLowerCase()
+          && samePayoutList(other.payouts, record.payouts)) {
+          throw new Error(`Payout list matches unresolved batch ${other.batchId} (${other.status}). Reconcile data/batches before paying again.`);
+        }
+      }
       const existing = await readJson<BatchRecord>(batchPath(directory, record.batchId));
       if (existing && batchBlocksRetry(existing.status)) {
         throw new Error(`Batch ${record.batchId} is already ${existing.status}. Reconcile data/batches before retrying so recipients are not paid twice.`);

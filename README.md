@@ -90,7 +90,7 @@ Set `PINCHECK_ROUTER_ADDRESS` only after that router is deployed and approved. L
 
 Grant writes `data/revoke-target.json`. Payment commands do not update that file. Revoke reads it first and uses `session.json` only when the grant copy is missing.
 
-Before `pay:run` submits, ProxyPin writes `data/batches/<batchId>.json` with the preflight pin hashes. `INTENT`, `SUBMITTED`, `CONFIRMED`, `SUBMISSION_UNKNOWN`, and `PENDING_OR_UNKNOWN` block another attempt. A quote refusal or an on-chain revert can be retried. Delete a blocking file only after the wallet and recipient balances show that the batch did not pay.
+Before `pay:run` submits, ProxyPin writes `data/batches/<batchId>.json` with the preflight pin hashes. `INTENT`, `SUBMITTED`, `CONFIRMED`, `SUBMISSION_UNKNOWN`, and `PENDING_OR_UNKNOWN` block another attempt with the same id. An unresolved record also blocks the same recipient list in a later Unix week. A confirmed batch can be paid again in a later week. A quote refusal or an on-chain revert with a reverted receipt can be retried. Delete a blocking file only after the wallet and recipient balances show that the batch did not pay.
 
 ## Setup
 

@@ -87,6 +87,7 @@ vi.mock('../src/state.ts', () => ({
   prepareBatch: mocks.prepareBatch,
   finishBatch: mocks.finishBatch,
   revokeInProgress: mocks.revokeInProgress,
+  submitPayment: async (execute: () => Promise<unknown>) => execute(),
 }));
 
 const WALLET = '0x1000000000000000000000000000000000000000' as const;
@@ -474,6 +475,33 @@ describe('batch idempotency and key use', () => {
     expect(mocks.client.execute.mock.invocationCallOrder[0]).toBeLessThan(mocks.finishBatch.mock.invocationCallOrder[0]);
     expect(mocks.finishBatch).toHaveBeenCalledWith(expect.stringMatching(/^0x[0-9a-f]{64}$/), 'CONFIRMED', HASH);
   });
+});
+
+it('pauses a payment that reaches submission after emergency revoke starts', async () => {
+  mockBalances([HELD, HELD]);
+  mocks.revokeInProgress.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+
+  await expect(pay('run', 'test.csv')).rejects.toThrow('Emergency revoke is in progress');
+
+  expect(mocks.client.execute).not.toHaveBeenCalled();
+  expect(mocks.prepareBatch).toHaveBeenCalledOnce();
+});
+
+it('revokes when the configured router cannot be validated', async () => {
+  values.PINCHECK_ROUTER_ADDRESS = '0x5000000000000000000000000000000000000005';
+  mocks.signer.mockReturnValueOnce({ address: WALLET });
+  mocks.isValidKey.mockResolvedValue(false);
+  mocks.rpc.readContract.mockRejectedValue(new Error('router unavailable'));
+  mocks.client.quoteRevokeSession.mockResolvedValue(adminQuote(100_000n));
+  mocks.client.revokeSession.mockResolvedValue({
+    status: 'revoked', transactionHash: HASH, legs: [{ kind: 'account', status: 'CONFIRMED', transactionHash: HASH }],
+  });
+  mockBalances([HELD, HELD]);
+  mocks.rpc.getBalance.mockResolvedValue(10n ** 18n);
+
+  await revokeSession(async () => '42220');
+
+  expect(mocks.client.revokeSession).toHaveBeenCalledOnce();
 });
 
 it('loads only the admin signing key when revoking', async () => {

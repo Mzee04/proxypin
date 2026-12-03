@@ -70,6 +70,8 @@ describe('batch store', () => {
     await expect(store.prepare(record(id))).rejects.toThrow('already INTENT');
     await store.finish(id, 'SUBMISSION_UNKNOWN');
     await expect(store.prepare(record(id))).rejects.toThrow('already SUBMISSION_UNKNOWN');
+    const nextWeek = record(routerBatchId(42220n, payer, USDC, 2811n, [{ to: recipient, amount: 10_000n }]));
+    await expect(store.prepare(nextWeek)).rejects.toThrow('unresolved batch');
     await store.finish(id, 'REVERTED');
     await store.prepare(record(id));
     await store.finish(id, 'CONFIRMED', `0x${'cd'.repeat(32)}`);
@@ -85,7 +87,9 @@ describe('revoke target and locks', () => {
     const session = { walletAddress: payer, publicKey: '0x02', expiry: 1, permissions: {} } as SerializedSession;
     const blank = { walletAddress: payer, publicKey: '0x', expiry: 1, permissions: {} } as SerializedSession;
     blank.publicKey = '' as SerializedSession['publicKey'];
-    expect(selectRevokeTarget(grant, session).source).toBe('revoke-target');
+    expect(selectRevokeTarget({ ...grant, generation: 2 }, { ...session, generation: 1 }).source).toBe('revoke-target');
+    expect(selectRevokeTarget({ ...grant, generation: 1 }, { ...session, generation: 2 }).session.publicKey).toBe(session.publicKey);
+    expect(() => selectRevokeTarget(grant, session)).toThrow('different keys');
     expect(selectRevokeTarget(undefined, session).source).toBe('session');
     expect(selectRevokeTarget(blank, session).source).toBe('session');
     expect(() => selectRevokeTarget(undefined, undefined)).toThrow('No saved session');

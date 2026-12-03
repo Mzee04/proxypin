@@ -225,6 +225,19 @@ contract PinCheckRouterTest {
         require(id == 0xac9c37c0449a94b69103e519a59a374c8a2fe8db4084f70e90d03e4480f5fac6, "batch id vector");
     }
 
+    function testImmutableDeclarationOrder() public view {
+        bytes memory code = address(router).code;
+        require(wordAt(code, 170) == bytes32(uint256(uint160(address(checker)))), "lower immutable is not the checker");
+        require(wordAt(code, 283) == bytes32(uint256(uint160(address(token)))), "higher immutable is not the token");
+    }
+
+    function wordAt(bytes memory code, uint256 start) private pure returns (bytes32 word) {
+        require(code.length >= start + 32, "code is shorter than the immutable offset");
+        assembly {
+            word := mload(add(add(code, 32), start))
+        }
+    }
+
     function testConstructorRejectsEmptyCode() public {
         vm.expectRevert(abi.encodeWithSelector(PinCheckRouter.InvalidChecker.selector));
         new PinCheckRouter(PinCheck(address(0x1234)), address(token));

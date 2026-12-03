@@ -10,7 +10,7 @@ import { PINCHECK_ABI, preflight } from '../../pins.ts';
 import { json, safeError } from '../../report.ts';
 import { ALLOWANCE_ABI, buildRouterPay, ROUTER_ABI } from '../../router.ts';
 import {
-  finishBatch, isValidKey, prepareBatch, recordRun, revokeInProgress, savedSession, usdcBalance,
+  finishBatch, isValidKey, prepareBatch, recordRun, revokeInProgress, savedSession, submitPayment, usdcBalance,
 } from '../../state.ts';
 import { mismatchReady, type Rpc } from '../direct.ts';
 import { SESSION_FIELD } from '../keys.ts';
@@ -182,9 +182,10 @@ export async function pay(mode: 'plan' | 'run' | 'mismatch' | 'revoked', path: s
       total: total.toString(), pin: bound, updatedAt: new Date().toISOString(),
     };
     await prepareBatch(intent);
+    if (await revokeInProgress()) throw new Error('Emergency revoke is in progress. Payment is paused.');
     let result: ExecuteResult;
     try {
-      result = await client.execute(options);
+      result = await submitPayment(() => client.execute(options));
     } catch (error) {
       const statusCode = refusalStatus(error);
       await remember(statusCode ? 'REJECTED_BEFORE_INCLUSION' : 'SUBMISSION_UNKNOWN');
@@ -201,8 +202,11 @@ export async function pay(mode: 'plan' | 'run' | 'mismatch' | 'revoked', path: s
       }
       throw error;
     }
-    const reverted = demo && result.status === 'FAILED' ? await revertedOnChain(rpc, result) : false;
-    const evidence = demo ? await afterDemo(reverted) : undefined;
+    const relayReverted = result.status === 'FAILED' ? await revertedOnChain(rpc, result) : false;
+    const receiptReverted = result.status === 'FAILED' && result.transactionHash
+      ? await rpc.getTransactionReceipt({ hash: result.transactionHash }).then(receipt => receipt.status === 'reverted', () => false)
+      : false;
+    const evidence = demo ? await afterDemo(relayReverted) : undefined;
     const settlement = result.status === 'CONFIRMED' && result.transactionHash && !demo
       ? await paymentReceipt(rpc, result.transactionHash, checker, wallet.address, payouts)
         .catch(error => ({ error: safeError(error) }))
@@ -214,7 +218,7 @@ export async function pay(mode: 'plan' | 'run' | 'mismatch' | 'revoked', path: s
           chargedUSDC: formatUnits(charged, 6), feeLimitExceeded: charged > config.feeCap };
       }, error => ({ feeAuditError: safeError(error) }))
       : undefined;
-    await remember(batchStatusFor(result, reverted, demo), result.transactionHash);
+    await remember(batchStatusFor(result, receiptReverted, demo), result.transactionHash);
     await recordRun(rpc, { kind, status: result.status, transactionHash: result.transactionHash,
       statusCode: result.statusCode, detail: { batchId, pin: bound, taggedInnerCalls: includeSuffix, ...evidence, settlement, ...feeAudit } });
     if (evidence?.feeLimitExceeded || (feeAudit && 'feeLimitExceeded' in feeAudit && feeAudit.feeLimitExceeded)) {

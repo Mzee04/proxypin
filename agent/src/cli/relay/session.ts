@@ -12,7 +12,7 @@ import {
   identityPath, isValidKey, readJson, recordRun, revokeTarget, revokeTargetPath, savedSession, sessionPath,
   usdcBalance, writeJson,
 } from '../../state.ts';
-import { loadSigner, relayContext, type Context } from './context.ts';
+import { loadSigner, relayContext, revokeRelayContext, type Context } from './context.ts';
 import { aboveCap, quotePlan, requireAdminFeeLimit, requireFunded } from './quote.ts';
 import { ADMIN_FIELD, SESSION_FIELD } from '../keys.ts';
 import type { Rpc } from '../direct.ts';
@@ -35,7 +35,12 @@ async function recordLegs(rpc: Rpc, run: {
   }
 }
 
-async function adminAction<T>(context: Context, kind: string, cap: bigint, action: () => Promise<T>) {
+async function adminAction<T>(
+  context: { rpc: Rpc; wallet: { address: Context['wallet']['address'] } },
+  kind: string,
+  cap: bigint,
+  action: () => Promise<T>,
+) {
   const { rpc, wallet } = context;
   const readBalances = () => Promise.all([usdcBalance(rpc, wallet.address), rpc.getBalance({ address: wallet.address })]);
   const [beforeUSDC, beforeCELO] = await readBalances();
@@ -157,9 +162,10 @@ export async function grantSession(write: boolean) {
   const kind = 'session:grant';
   const { result, detail } = await adminAction(context, kind, adminCap, () => client.grantSession(options));
   if (result.status === 'granted' || result.legs.some(leg => leg.kind === 'account' && leg.status === 'CONFIRMED')) {
-    const serialized = serializeSession(result);
-    await writeJson(sessionPath, serialized);
-    await writeJson(revokeTargetPath, serialized);
+    const prior = await readJson<{ generation?: number }>(revokeTargetPath);
+    const stored = { ...serializeSession(result), generation: (prior?.generation ?? 0) + 1 };
+    await writeJson(revokeTargetPath, stored);
+    await writeJson(sessionPath, stored);
   }
   for (const agent of result.agentIdentities ?? []) {
     if (agent.status === 'registered') {
@@ -176,7 +182,7 @@ export async function grantSession(write: boolean) {
 }
 
 export async function revokeSession(prompt = terminalPrompt) {
-  const context = await relayContext();
+  const context = await revokeRelayContext();
   const { rpc, chainId, values, client, wallet } = context;
   const session = await revokeTarget();
   if (session.walletAddress !== wallet.address) throw new Error('Saved session belongs to another wallet.');

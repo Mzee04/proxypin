@@ -6,8 +6,15 @@ import { MAINNET_PROOFS } from './proofs.ts';
 import { safeError } from './report.ts';
 import type { WalletMetadata } from './state.ts';
 
+export type RouterCheck = {
+  bytecodeMatches: boolean;
+  sessionRouterOnly: boolean;
+  sessionSaved: boolean;
+  error?: string;
+};
+
 export type SafetyReport = {
-  mode: 'v1-atomic-batch' | 'v2-strict-router';
+  mode: 'v1-atomic-batch' | 'v2-strict-router' | 'router-unverified';
   router?: Address;
   routerError?: string;
   weeklyCapUSDC?: string;
@@ -27,20 +34,32 @@ export function safetyReport(
   values: Record<string, string | undefined>,
   wallet: WalletMetadata | undefined,
   locks: { writeLock: boolean; revokeLock: boolean },
+  routerCheck?: RouterCheck,
 ): SafetyReport {
   const rails = [
     'Status reads public configuration only. Neither private key is loaded for this page.',
     'Emergency revoke uses the admin key and data/revoke-target.json. It does not take the payment write lock.',
-    'A payout batch id is the chain, wallet, token, Unix week, and recipient amounts. A blocking record cannot be paid again.',
+    'An unresolved payout list blocks another payment of those recipients until it is reconciled, including after the Unix week changes.',
   ];
   let router: Address | undefined;
-  let routerError: string | undefined;
+  let routerError = routerCheck?.error;
+  let mode: SafetyReport['mode'] = 'v1-atomic-batch';
   if (values.PINCHECK_ROUTER_ADDRESS?.trim()) {
     try {
       router = address(values.PINCHECK_ROUTER_ADDRESS, 'PinCheckRouter');
-      rails.push('v2: the session allowlist is only PinCheckRouter.pay. The router calls PinCheck.check before USDC.transferFrom.');
     } catch (error) {
       routerError = safeError(error);
+    }
+    if (router && routerCheck?.bytecodeMatches && routerCheck.sessionRouterOnly) {
+      mode = 'v2-strict-router';
+      rails.push('v2: the saved session allowlist is only PinCheckRouter.pay, and the deployed router bytecode matches this build.');
+    } else {
+      mode = 'router-unverified';
+      rails.push(routerCheck?.bytecodeMatches && !routerCheck.sessionSaved
+        ? 'Router bytecode matches this build. No saved session is available to confirm a router-only allowlist.'
+        : routerCheck?.bytecodeMatches
+          ? 'The saved session is not limited to PinCheckRouter.pay. Payments stay on the v1 allowlist until a router-only session is granted.'
+          : `Router enforcement is not verified. ${routerError ?? 'The deployed code does not match this build.'}`);
     }
   } else {
     rails.push('v1: the live session allowlists PinCheck.check and USDC.transfer in one atomic batch. A session key can still call USDC.transfer directly inside the cap.');
@@ -48,7 +67,7 @@ export function safetyReport(
   const distinct = wallet ? wallet.wallet !== wallet.sessionAddress : undefined;
   if (wallet && !distinct) rails.push('The saved admin and session addresses are the same. Create a new key pair before granting.');
   let settings: SafetyReport = {
-    mode: router ? 'v2-strict-router' : 'v1-atomic-batch',
+    mode,
     router, routerError,
     admin: wallet?.wallet,
     sessionAddress: wallet?.sessionAddress,
@@ -89,10 +108,8 @@ export async function batchPreview(cap: bigint, sender?: Address) {
       return {
         source: name,
         template,
+        count: parsed.payouts.length,
         totalUSDC: formatUnits(parsed.total, 6),
-        payouts: parsed.payouts.map(row => ({
-          name: row.name, to: row.to, amountUSDC: formatUnits(row.amount, 6), memo: row.memo,
-        })),
       };
     } catch (error) {
       return {
