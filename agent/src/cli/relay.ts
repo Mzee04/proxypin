@@ -278,10 +278,22 @@ function permissionRefusal(error: unknown) {
   return isAltanaError(error) && ['call_not_permitted', 'spend_limit_exceeded'].includes(error.code);
 }
 
+// PinCheck custom-error selectors. The relay returns the revert data as hex, which redaction hides.
+const PIN_ERRORS: Record<string, string> = {
+  '0x8c8e763b': 'ProxyCodehashMismatch', '0x12b09d77': 'NoPin', '0x2458f139': 'GetterFailed',
+  '0x760025c7': 'ImplMismatch', '0x895275c9': 'AdminMismatch', '0x49b47fc1': 'ImplCodehashMismatch',
+};
+
+function pinErrorName(error: unknown) {
+  const raw = error instanceof Error ? `${error.message} ${String((error as { cause?: unknown }).cause ?? '')}` : '';
+  const match = raw.toLowerCase().match(/0x[0-9a-f]{8}/g)?.find(selector => PIN_ERRORS[selector]);
+  return match ? PIN_ERRORS[match] : undefined;
+}
+
 function expectedQuoteRejection(error: unknown) {
   const text = safeError(error);
-  return /revert|simulation|keynot|keydoesnotexist|invalid key|not authori[sz]ed|not found in the account|not permitted/i.test(text) ||
-    permissionRefusal(error);
+  return /revert|simulation|keynot|keydoesnotexist|invalid key|key hash .* is unknown|not authori[sz]ed|not found in the account|not permitted/i.test(text) ||
+    pinErrorName(error) !== undefined || permissionRefusal(error);
 }
 
 function checkQuote(quote: CallsQuote, total: bigint, cap: bigint, feeCap: bigint, held: bigint) {
@@ -356,7 +368,8 @@ export async function pay(mode: 'plan' | 'run' | 'mismatch' | 'revoked', path: s
     };
   };
   const recordDemoQuoteRefusal = async (error: unknown, phase: string, plan: object) => {
-    const reason = safeError(error);
+    const pinError = pinErrorName(error);
+    const reason = pinError ? `PinCheck reverted with ${pinError}. ${safeError(error)}` : safeError(error);
     console.log(json({ ...plan, relayQuote: 'refused', reason, phase }));
     const detail = { ...(await afterDemo()), reason, phase };
     await recordRun(rpc, { kind, status: 'REJECTED_BEFORE_SUBMISSION', detail });

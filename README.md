@@ -13,6 +13,44 @@ Payout CSV -> read slots, getters and code hashes at one Celo block
                ...
 ```
 
+## Session-key and pin-check flow
+
+Added after README feedback from our first named user, who asked for a diagram of the session-key steps.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant O as Owner (admin key)
+    participant P as PinCheck
+    participant K as Altana KeyStore + relay
+    participant A as Payroll agent (session key)
+    participant U as Celo USDC proxy
+    O->>P: deploy PinCheck, setPin(USDC impl, admin, code hashes)
+    O->>K: session:grant (register keys, allowlist check + transfer, 3 USDC/week, 72 h expiry)
+    K-->>O: ERC-8004 agent ID 10235
+    A->>K: quote batch [PinCheck.check(USDC), USDC.transfer]
+    K->>P: check(USDC) inside the same batch
+    P->>U: compare proxy codehash, implementation(), admin(), impl codehash
+    alt pin matches
+        P-->>K: ok
+        K->>U: transfer(contractor, amount)
+    else pin mismatch
+        P-->>K: revert ProxyCodehashMismatch / ImplMismatch
+        K-->>A: batch refused, no USDC moves
+    end
+    O->>K: session:revoke
+    A->>K: any later batch
+    K-->>A: refused, key unknown (isValidKey = false)
+```
+
+```text
+owner: deploy PinCheck -> setPin(USDC) -> grant session (allowlist + cap + expiry) -> ERC-8004 identity
+agent: payout CSV -> off-chain pin preflight -> Altana quote -> [ PinCheck.check(USDC) ; USDC.transfer ]
+                                                                     |
+                                       pin mismatch -> whole batch reverts, nothing is paid
+owner: revoke session -> agent's next quote is refused -> isValidKey = false
+```
+
 ## What the first check covers
 
 - **On-chain.** PinCheck verifies the proxy's bytecode hash, calls the public `implementation()` and `admin()` getters, and verifies the implementation's bytecode hash. The batch reverts if the pin does not match. A zero pinned admin skips the admin comparison. The owner can set or clear a pin.
@@ -99,11 +137,16 @@ The owner's EOA acts as the Altana wallet through EIP-7702 delegation. Every act
 
 Inner-call tags sit inside relayed payment transactions before the end of the outer input, and credit for them is unconfirmed.
 
-Named user — pending (who they are, how they were reached, the job done, payment transaction hash)
+### Named user
+
+- **Who:** Telegram user `@porshtohbad`, outside the team.
+- **How reached:** Telegram.
+- **Job:** read the ProxyPin README and give honest feedback. Feedback: "the proxy pin-check before agent USDC payouts makes sense, though a quick flow diagram would make the session-key steps even clearer". The flow diagram above was added in response.
+- **Payment:** 2.00 USDC from the agent's session key to `0x150d208025B6785B77c557e31dD8051eA3d91364`, in a batch that ran `PinCheck.check(USDC)` first: [0x330cfae7…9594](https://celoscan.io/tx/0x330cfae7136e3a571b36fe5b4287a6a41885718b418786eaa7cd0ba51bb39594) (confirmed, block 84435070, relay fee 0.00559 USDC).
 
 - [x] Altana wallet on Celo mainnet — [0xe64FAA6682f6adeaC39323B05094CEE843Fe9718](https://celoscan.io/address/0xe64FAA6682f6adeaC39323B05094CEE843Fe9718)
-- [x] Session key with a 3 USDC weekly cap, a contract allowlist for `PinCheck.check` and `USDC.transfer`, and a 72-hour expiry — session key `0xCa44Fb689D6FFE83006dbDA8415529418E3De590`, grant [0x3ddc9bde…0853](https://celoscan.io/tx/0x3ddc9bde15ffc2ad8ccd6af0851182ac266346336e766322d32178e67e580853); demo link pending
-- [ ] Revoke transaction and the agent being stopped — transaction and demo links pending
+- [x] Session key with a 3 USDC weekly cap, a contract allowlist for `PinCheck.check` and `USDC.transfer`, and a 72-hour expiry — session key `0xCa44Fb689D6FFE83006dbDA8415529418E3De590`, grant [0x3ddc9bde…0853](https://celoscan.io/tx/0x3ddc9bde15ffc2ad8ccd6af0851182ac266346336e766322d32178e67e580853); first payment under it [0x330cfae7…9594](https://celoscan.io/tx/0x330cfae7136e3a571b36fe5b4287a6a41885718b418786eaa7cd0ba51bb39594)
+- [x] Revoke transaction and the agent being stopped — revoke [0xe984c9cb…3c32](https://celoscan.io/tx/0xe984c9cb2569efae325b1138e15c4b963ca1a8399c1b5ec44240b98a68d43c32); KeyStore `isValidKey = false`; the agent's next 0.01 USDC attempt was refused by the relay before submission ("key hash … is unknown"), recipient balance unchanged
 - [x] ERC-8004 identity registered from the wallet — agent ID **10235**, registry tx [0x9422c13a…2a9a](https://celoscan.io/tx/0x9422c13a1a14a7fc8e10184d3f677b7ef4255a7713a70dbe657ed17574332a9a), [8004scan](https://8004scan.io/agents/celo/10235)
 
 ## Demo placeholders
@@ -117,7 +160,24 @@ Named user — pending (who they are, how they were reached, the job done, payme
   - Session grant with KeyStore registration (relay-built, no attribution marker): [0x3ddc9bde…0853](https://celoscan.io/tx/0x3ddc9bde15ffc2ad8ccd6af0851182ac266346336e766322d32178e67e580853)
   - ERC-8004 registration (relay-built, no attribution marker): [0x9422c13a…2a9a](https://celoscan.io/tx/0x9422c13a1a14a7fc8e10184d3f677b7ef4255a7713a70dbe657ed17574332a9a)
   - Deliberately mismatched USD₮ demo pin (attribution verified): [0x102ec99c…5cbf](https://celoscan.io/tx/0x102ec99c7c3a223f8e084e24891eab3551903bf50dada99d15c9bf134aae5cbf)
-  - Contractor payout, blocked mismatch attempt, revoke and post-revoke attempt — pending
+  - Contractor payout, 2.00 USDC to `@porshtohbad` (session-signed relay batch; inner-call attribution marker present, not at end of input): [0x330cfae7…9594](https://celoscan.io/tx/0x330cfae7136e3a571b36fe5b4287a6a41885718b418786eaa7cd0ba51bb39594)
+  - Blocked mismatch attempt (USD₮ pin deliberately wrong, 0.01 USDC): the relay's simulation reverted with `ProxyCodehashMismatch` (selector `0x8c8e763b`) at quote time, so nothing was submitted and no fee was charged. Wallet 3.031393 → 3.031393 USDC, recipient 2 → 2 USDC. Recorded as `REJECTED_BEFORE_SUBMISSION` at 2026-12-03 22:12:29 UTC.
+  - Session revoke (relay-built, no attribution marker): [0xe984c9cb…3c32](https://celoscan.io/tx/0xe984c9cb2569efae325b1138e15c4b963ca1a8399c1b5ec44240b98a68d43c32); fee 0.005168 USDC; `isValidKey = false` afterwards
+  - Post-revoke attempt (0.01 USDC): refused at quote time, key unknown; recipient unchanged; recorded as `REJECTED_BEFORE_SUBMISSION` at 2026-12-03 22:13:32 UTC
+
+### Attribution tag check (`npm run tags:verify`)
+
+| Transaction | `verifyTx` code | Marker at end | Marker anywhere |
+|---|---|---|---|
+| Deploy PinCheck `0xf3e8d449…` | `celo_036f1d881df3` | yes | yes |
+| Set USDC pin `0xffa28d3e…` | `celo_036f1d881df3` | yes | yes |
+| Demo USD₮ pin `0x102ec99c…` | `celo_036f1d881df3` | yes | yes |
+| Contractor payout `0x330cfae7…` | none (outer input) | no | yes (inner call) |
+| Session grant `0x3ddc9bde…` | none | no | no |
+| ERC-8004 registration `0x9422c13a…` | none | no | no |
+| Session revoke `0xe984c9cb…` | none | no | no |
+
+The relay builds the grant, identity and revoke transactions itself, so ProxyPin cannot append the tag to them.
 - ERC-8004 agent ID — 10235
 - KeyStore wallet address for Altana XP — 0xe64FAA6682f6adeaC39323B05094CEE843Fe9718
 
