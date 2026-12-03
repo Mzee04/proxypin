@@ -10,6 +10,11 @@ node_modules/
 .tools/
 
 data/.write.lock
+data/.revoke.lock
+data/.stop.gate
 data/.*.tmp
+data/batches/
+dist/
+tmux-*.log
 payouts.csv
 demo-payout.csv

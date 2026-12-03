@@ -3,7 +3,7 @@ import { encodeAbiParameters, encodeEventTopics, zeroAddress } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { grantSession, pay, revokeSession } from '../src/cli/relay.ts';
 import { TOKEN_ABI, USDC } from '../src/config.ts';
-import { PINCHECK_ABI } from '../src/pins.ts';
+import { BASELINE, PINCHECK_ABI } from '../src/pins.ts';
 
 const mocks = vi.hoisted(() => ({
   client: {
@@ -30,6 +30,10 @@ const mocks = vi.hoisted(() => ({
   preflight: vi.fn(),
   readFile: vi.fn(),
   directContext: vi.fn(),
+  signingKey: vi.fn(() => '0x'),
+  prepareBatch: vi.fn(),
+  finishBatch: vi.fn(),
+  revokeInProgress: vi.fn(),
 }));
 
 vi.mock('node:fs/promises', () => ({ readFile: mocks.readFile }));
@@ -63,6 +67,7 @@ vi.mock('../src/cli/keys.ts', () => ({
   ADMIN_FIELD: 'ALTANA_ADMIN_PRIVATE_KEY',
   SESSION_FIELD: 'AGENT_SESSION_PRIVATE_KEY',
   privateKey: () => '0x',
+  signingKey: mocks.signingKey,
 }));
 vi.mock('../src/guard.ts', async importOriginal => ({
   ...await importOriginal<typeof import('../src/guard.ts')>(),
@@ -71,12 +76,18 @@ vi.mock('../src/guard.ts', async importOriginal => ({
 vi.mock('../src/state.ts', () => ({
   identityPath: new URL('file:///fixture/agent.json'),
   sessionPath: new URL('file:///fixture/session.json'),
+  revokeTargetPath: new URL('file:///fixture/revoke-target.json'),
   isValidKey: mocks.isValidKey,
   usdcBalance: mocks.usdcBalance,
   recordRun: mocks.recordRun,
   savedSession: mocks.savedSession,
+  revokeTarget: mocks.savedSession,
   readJson: async () => undefined,
   writeJson: async () => undefined,
+  prepareBatch: mocks.prepareBatch,
+  finishBatch: mocks.finishBatch,
+  revokeInProgress: mocks.revokeInProgress,
+  submitPayment: async (execute: () => Promise<unknown>) => execute(),
 }));
 
 const WALLET = '0x1000000000000000000000000000000000000000' as const;
@@ -136,6 +147,15 @@ beforeEach(() => {
   mocks.signer.mockReturnValue({ address: SESSION });
   mocks.guard.mockImplementation(async (_chain, _values, show) => show());
   mocks.isValidKey.mockResolvedValue(true);
+  mocks.signingKey.mockReturnValue('0x');
+  mocks.prepareBatch.mockResolvedValue(undefined);
+  mocks.finishBatch.mockResolvedValue(undefined);
+  mocks.revokeInProgress.mockResolvedValue(false);
+  mocks.preflight.mockResolvedValue({
+    block: 84_435_070n,
+    timestamp: 1_699_488_000n,
+    pin: { ...BASELINE },
+  });
   mocks.client.quoteExecute.mockResolvedValue(quote());
   mocks.rpc.readContract.mockResolvedValue(['0x']);
   mocks.agentCount.mockResolvedValue(1n);
@@ -401,4 +421,101 @@ describe('demo balance evidence', () => {
     }));
     expect(mocks.recordRun.mock.calls[0][1].detail).not.toHaveProperty('chargedUSDC');
   });
+});
+
+describe('batch idempotency and key use', () => {
+  it('does not execute when the batch record already blocks a retry', async () => {
+    mockBalances([HELD, HELD]);
+    mocks.prepareBatch.mockRejectedValue(new Error('Batch 0xabc is already CONFIRMED. Reconcile data/batches before retrying so recipients are not paid twice.'));
+
+    await expect(pay('run', 'test.csv')).rejects.toThrow('already CONFIRMED');
+
+    expect(mocks.client.execute).not.toHaveBeenCalled();
+    expect(mocks.prepareBatch).toHaveBeenCalledOnce();
+  });
+
+  it('stops when the pin changes between the quote and execution', async () => {
+    mockBalances([HELD]);
+    mocks.preflight
+      .mockResolvedValueOnce({ block: 1n, timestamp: 1_699_488_000n, pin: { ...BASELINE } })
+      .mockResolvedValueOnce({
+        block: 2n, timestamp: 1_699_488_000n,
+        pin: { ...BASELINE, proxyCodehash: `0x${'11'.repeat(32)}` },
+      });
+
+    await expect(pay('run', 'test.csv')).rejects.toThrow('pin or payout week changed');
+
+    expect(mocks.client.quoteExecute).toHaveBeenCalledOnce();
+    expect(mocks.client.execute).not.toHaveBeenCalled();
+    expect(mocks.prepareBatch).not.toHaveBeenCalled();
+  });
+
+  it('records a confirmed batch only after the intent is stored', async () => {
+    mockBalances([HELD, HELD, HELD - PAYOUT - 100_000n]);
+    mocks.client.execute.mockResolvedValue({ status: 'CONFIRMED', transactionHash: HASH });
+    mocks.rpc.getTransactionReceipt.mockResolvedValue({
+      status: 'success', gasUsed: 1n, blockNumber: 1n,
+      logs: [
+        {
+          address: CHECKER, logIndex: 0,
+          topics: encodeEventTopics({ abi: PINCHECK_ABI, eventName: 'PinChecked', args: { token: USDC, impl: CHECKER } }),
+          data: encodeAbiParameters([{ type: 'uint256' }], [1n]),
+        },
+        {
+          address: USDC, logIndex: 1,
+          topics: encodeEventTopics({ abi: TOKEN_ABI, eventName: 'Transfer', args: { from: WALLET, to: RECIPIENT } }),
+          data: encodeAbiParameters([{ type: 'uint256' }], [PAYOUT]),
+        },
+      ],
+    });
+
+    await pay('run', 'test.csv');
+
+    expect(mocks.prepareBatch.mock.invocationCallOrder[0]).toBeLessThan(mocks.client.execute.mock.invocationCallOrder[0]);
+    expect(mocks.client.execute.mock.invocationCallOrder[0]).toBeLessThan(mocks.finishBatch.mock.invocationCallOrder[0]);
+    expect(mocks.finishBatch).toHaveBeenCalledWith(expect.stringMatching(/^0x[0-9a-f]{64}$/), 'CONFIRMED', HASH);
+  });
+});
+
+it('pauses a payment that reaches submission after emergency revoke starts', async () => {
+  mockBalances([HELD, HELD]);
+  mocks.revokeInProgress.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+
+  await expect(pay('run', 'test.csv')).rejects.toThrow('Emergency revoke is in progress');
+
+  expect(mocks.client.execute).not.toHaveBeenCalled();
+  expect(mocks.prepareBatch).toHaveBeenCalledOnce();
+});
+
+it('revokes when the configured router cannot be validated', async () => {
+  values.PINCHECK_ROUTER_ADDRESS = '0x5000000000000000000000000000000000000005';
+  mocks.signer.mockReturnValueOnce({ address: WALLET });
+  mocks.isValidKey.mockResolvedValue(false);
+  mocks.rpc.readContract.mockRejectedValue(new Error('router unavailable'));
+  mocks.client.quoteRevokeSession.mockResolvedValue(adminQuote(100_000n));
+  mocks.client.revokeSession.mockResolvedValue({
+    status: 'revoked', transactionHash: HASH, legs: [{ kind: 'account', status: 'CONFIRMED', transactionHash: HASH }],
+  });
+  mockBalances([HELD, HELD]);
+  mocks.rpc.getBalance.mockResolvedValue(10n ** 18n);
+
+  await revokeSession(async () => '42220');
+
+  expect(mocks.client.revokeSession).toHaveBeenCalledOnce();
+});
+
+it('loads only the admin signing key when revoking', async () => {
+  mocks.signer.mockReturnValueOnce({ address: WALLET });
+  mocks.isValidKey.mockResolvedValue(false);
+  mocks.client.quoteRevokeSession.mockResolvedValue(adminQuote(100_000n));
+  mocks.client.revokeSession.mockResolvedValue({
+    status: 'revoked', transactionHash: HASH, legs: [{ kind: 'account', status: 'CONFIRMED', transactionHash: HASH }],
+  });
+  mockBalances([HELD, HELD]);
+  mocks.rpc.getBalance.mockResolvedValue(10n ** 18n);
+
+  await revokeSession(async () => '42220');
+
+  expect(mocks.signingKey).toHaveBeenCalledWith('ALTANA_ADMIN_PRIVATE_KEY');
+  expect(mocks.signingKey).not.toHaveBeenCalledWith('AGENT_SESSION_PRIVATE_KEY');
 });

@@ -1,17 +1,18 @@
 import { withAttribution } from '@celo/attribution-tags';
 import {
-  createWalletClient, encodeDeployData, encodeFunctionData, formatEther, http, keccak256, zeroHash,
+  createWalletClient, encodeDeployData, encodeFunctionData, formatEther, formatUnits, http, keccak256, zeroHash,
   type Address, type Hex,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { celo } from 'viem/chains';
 import { attributionCode, tag } from '../attribution.ts';
-import { address, env, publicClient, requireCode, ROOT, rpcUrl, USDC, USDT, verifyChain } from '../config.ts';
+import { address, env, publicClient, requireCode, ROOT, rpcUrl, sessionSettings, USDC, USDT, verifyChain } from '../config.ts';
 import { guard } from '../guard.ts';
 import { BASELINE, livePin, PINCHECK_ABI, requireMatchingPin, type Pin } from '../pins.ts';
 import { json } from '../report.ts';
+import { ALLOWANCE_ABI, assertDeployedRouter, ROUTER_ABI, sessionCalls } from '../router.ts';
 import { readJson, recordRun, walletMetadata } from '../state.ts';
-import { ADMIN_FIELD, privateKey } from './keys.ts';
+import { ADMIN_FIELD, signingKey } from './keys.ts';
 
 export type Rpc = ReturnType<typeof publicClient>;
 type Artifact = {
@@ -52,7 +53,7 @@ async function send(
     chainId, from: metadata.wallet, calls: [{ to: call.to ?? 'contract creation', function: call.function, args: call.args }],
     gas, USDC: '0', attribution: code,
   })));
-  const account = privateKeyToAccount(privateKey(env({ secrets: true })[ADMIN_FIELD], ADMIN_FIELD));
+  const account = privateKeyToAccount(signingKey(ADMIN_FIELD));
   if (account.address !== metadata.wallet) throw new Error('Admin key does not match the saved wallet address.');
   const wallet = createWalletClient({ account, chain: celo, transport: http(rpcUrl(values.CELO_RPC_URL)) })
     .extend(withAttribution(code));
@@ -128,6 +129,61 @@ export async function setPin(mode: 'set' | 'clear' | 'mismatch') {
   const data = encodeFunctionData({ abi: PINCHECK_ABI, functionName: 'setPin', args });
   return send(context, mode === 'mismatch' ? 'demo:pin' : 'pins:set', code,
     { to: checker, function: 'setPin(address,Pin)', args: [...args], data });
+}
+
+async function boundRouter(context: Awaited<ReturnType<typeof directContext>>) {
+  const { rpc, values, metadata } = context;
+  const checker = address(values.PINCHECK_ADDRESS, 'PinCheck');
+  const router = address(values.PINCHECK_ROUTER_ADDRESS, 'PinCheckRouter');
+  await checkerOwner(rpc, checker, metadata.wallet);
+  await assertDeployedRouter(rpc, router, checker);
+  return { checker, router };
+}
+
+export async function routerPlan() {
+  const context = await directContext();
+  const { metadata, values, chainId } = context;
+  const { checker, router } = await boundRouter(context);
+  const amount = sessionSettings(values).weeklyCap;
+  console.log(json({
+    chainId, from: metadata.wallet, enforcement: 'v2-strict-router', checker, router,
+    sessionCalls: sessionCalls(checker, router),
+    approve: { to: USDC, function: 'approve(address,uint256)', spender: router, amount: formatUnits(amount, 6) },
+    independentStop: { to: USDC, function: 'approve(address,uint256)', spender: router, amount: '0' },
+    note: 'Leave PINCHECK_ROUTER_ADDRESS unset to keep the live v1 session. Approval uses the admin key and does not use the session key.',
+  }));
+}
+
+export async function deployRouter(write: boolean) {
+  const context = await directContext();
+  const { metadata, rpc, values, chainId } = context;
+  const checker = address(values.PINCHECK_ADDRESS, 'PinCheck');
+  await checkerOwner(rpc, checker, metadata.wallet);
+  const artifact = await readJson<Artifact>(new URL('contracts/out/PinCheckRouter.sol/PinCheckRouter.json', ROOT));
+  if (!artifact) throw new Error('Build PinCheckRouter first with forge build --root contracts.');
+  const data = encodeDeployData({ abi: ROUTER_ABI, bytecode: artifact.bytecode.object, args: [checker, USDC] });
+  if (!write) {
+    console.log(json({
+      chainId, from: metadata.wallet, constructor: [checker, USDC], USDC: '0',
+      gas: await gasPlan(rpc, metadata.wallet, data),
+      note: 'Deploying the router does not change the deployed PinCheck contract.',
+    }));
+    return;
+  }
+  await send(context, 'deploy:router', attributionCode(values), {
+    function: 'PinCheckRouter constructor(address,address)', args: [checker, USDC], data,
+  });
+}
+
+export async function approveRouter(clear: boolean) {
+  const context = await directContext();
+  const { values } = context;
+  const { router } = await boundRouter(context);
+  const amount = clear ? 0n : sessionSettings(values).weeklyCap;
+  const data = encodeFunctionData({ abi: ALLOWANCE_ABI, functionName: 'approve', args: [router, amount] });
+  return send(context, clear ? 'router:revoke-allowance' : 'router:approve', attributionCode(values), {
+    to: USDC, function: 'approve(address,uint256)', args: [router, formatUnits(amount, 6)], data,
+  });
 }
 
 export async function mismatchReady(rpc: Rpc, checker: Address) {

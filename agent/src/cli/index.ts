@@ -3,8 +3,8 @@ import { inspectTags } from '../attribution.ts';
 import { publicClient, verifyChain } from '../config.ts';
 import { BASELINE, livePin, requireMatchingPin } from '../pins.ts';
 import { json, safeError } from '../report.ts';
-import { status, withWriteLock } from '../state.ts';
-import { deploy, setPin } from './direct.ts';
+import { status, withRevokeLock, withWriteLock } from '../state.ts';
+import { approveRouter, deploy, deployRouter, routerPlan, setPin } from './direct.ts';
 import { newKeys } from './keys.ts';
 import { grantSession, pay, prepareSession, revokeSession } from './relay.ts';
 
@@ -30,7 +30,12 @@ async function main() {
     case 'session:prepare': return withWriteLock(prepareSession);
     case 'session:plan': return grantSession(false);
     case 'session:grant': return withWriteLock(() => grantSession(true));
-    case 'session:revoke': return withWriteLock(revokeSession);
+    case 'session:revoke': return withRevokeLock(revokeSession);
+    case 'router:plan': return routerPlan();
+    case 'deploy:router:plan': return deployRouter(false);
+    case 'deploy:router': return withWriteLock(() => deployRouter(true));
+    case 'router:approve': return withWriteLock(() => approveRouter(false));
+    case 'router:revoke-allowance': return withRevokeLock(() => approveRouter(true));
     case 'pay:plan': return pay('plan', argument);
     case 'pay:run': return withWriteLock(() => pay('run', argument));
     case 'demo:mismatch': return withWriteLock(() => pay('mismatch', argument));

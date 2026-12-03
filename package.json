@@ -23,6 +23,12 @@
     "demo:pin": "tsx agent/src/cli/index.ts demo:pin",
     "demo:mismatch": "tsx agent/src/cli/index.ts demo:mismatch",
     "session:revoke": "tsx agent/src/cli/index.ts session:revoke",
+    "router:plan": "tsx agent/src/cli/index.ts router:plan",
+    "deploy:router:plan": "tsx agent/src/cli/index.ts deploy:router:plan",
+    "deploy:router": "tsx agent/src/cli/index.ts deploy:router",
+    "router:approve": "tsx agent/src/cli/index.ts router:approve",
+    "router:revoke-allowance": "tsx agent/src/cli/index.ts router:revoke-allowance",
+    "build:web": "node scripts/build-web.mjs",
     "agent:try-after-revoke": "tsx agent/src/cli/index.ts agent:try-after-revoke",
     "tags:verify": "tsx agent/src/cli/index.ts tags:verify",
     "web": "tsx web/server.ts"
