@@ -35,14 +35,90 @@ function show(data) {
   if (data.revoke?.celoscan) session.append(link('View revoke transaction', data.revoke.celoscan, ['celoscan.io']));
 
   const pin = select('pin');
-  if (data.pin?.error) pin.replaceChildren(element('p', 'Pin comparison unavailable', 'bad'), element('p', data.pin.error));
+  const fields = select('pin-fields');
+  fields.replaceChildren();
+  if (data.pin?.error && !data.pin?.pin) pin.replaceChildren(element('p', 'Pin comparison unavailable', 'bad'), element('p', data.pin.error));
   else if (typeof data.pin?.matches === 'boolean') pin.replaceChildren(
-    element('p', data.pin.matches ? 'Pin matches live values' : 'Pin mismatch', data.pin.matches ? 'good' : 'bad'),
+    element('p', data.pin.matches ? 'Live on-chain pin matches' : 'Live on-chain pin mismatch', data.pin.matches ? 'good' : 'bad'),
+    element('p', `Checked at block ${data.pin.block ?? 'unknown'}`, 'muted'),
+  );
+  else if (data.pin?.pin) pin.replaceChildren(
+    element('p', 'Live USDC values read'),
+    element('p', `Block ${data.pin.block}. Set PINCHECK_ADDRESS to compare the stored pin.`, 'muted'),
   );
   else pin.replaceChildren(element('p', 'Pin setup pending'));
+  const livePin = data.pin?.pin;
+  if (livePin) {
+    for (const [label, value] of [
+      ['Token', 'USDC'],
+      ['Implementation', livePin.impl],
+      ['Admin', livePin.admin],
+      ['Proxy code hash', livePin.proxyCodehash],
+      ['Implementation code hash', livePin.implCodehash],
+      ['Active', String(livePin.active)],
+    ]) fields.append(element('dt', label), element('dd', value));
+    if (data.pin.differences?.length) fields.append(element('dt', 'Differences'), element('dd', data.pin.differences.join(', ')));
+  }
   const details = select('pin-data');
   details.hidden = !data.pin?.pin;
   details.querySelector('pre').textContent = data.pin?.pin ? JSON.stringify(data.pin, null, 2) : '';
+
+  const safety = select('safety');
+  safety.replaceChildren();
+  const mode = data.safety?.mode === 'v2-strict-router' ? 'v2 strict router' : 'v1 atomic batch';
+  select('subtitle').textContent = `Celo mainnet · ${mode}`;
+  safety.append(element('p', mode, 'badge'));
+  if (data.safety?.error) safety.append(element('p', data.safety.error, 'bad'));
+  if (data.safety?.routerError) safety.append(element('p', data.safety.routerError, 'bad'));
+  const caps = [
+    ['Weekly cap', data.safety?.weeklyCapUSDC && `${data.safety.weeklyCapUSDC} USDC`],
+    ['Local fee cap', data.safety?.feeCapUSDC && `${data.safety.feeCapUSDC} USDC`],
+    ['Admin fee cap', data.safety?.adminFeeCapUSDC && `${data.safety.adminFeeCapUSDC} USDC`],
+    ['Session lifetime', data.safety?.sessionExpiryHours && `${data.safety.sessionExpiryHours} h`],
+    ['Keys', data.safety?.keysAreDistinct === true ? 'Admin and session addresses differ' : data.safety?.keysAreDistinct === false ? 'Admin and session addresses match' : 'Key setup pending'],
+    ['Payment lock', data.safety?.writeLock ? 'Held' : 'Clear'],
+    ['Emergency lock', data.safety?.revokeLock ? 'Held' : 'Clear'],
+  ];
+  for (const [label, value] of caps) {
+    if (!value) continue;
+    const line = element('div', '', 'row');
+    line.append(element('span', label), element('span', value));
+    safety.append(line);
+  }
+  if (data.safety?.rails?.length) {
+    const list = element('ul', '');
+    for (const rail of data.safety.rails) list.append(element('li', rail));
+    safety.append(list);
+  }
+
+  const preview = select('preview');
+  preview.replaceChildren();
+  const batch = data.batchPreview;
+  if (!batch) preview.append(element('p', 'No batch preview'));
+  else {
+    preview.append(element('p', batch.template ? `Template · ${batch.source}` : `Source · ${batch.source || 'none'}`, 'muted'));
+    if (batch.note) preview.append(element('p', batch.note));
+    if (batch.error) preview.append(element('p', batch.error, 'bad'));
+    if (batch.totalUSDC) preview.append(element('p', `Total ${batch.totalUSDC} USDC`, 'good'));
+    if (batch.payouts?.length) {
+      for (const payout of batch.payouts) {
+        const line = element('div', '', 'row');
+        line.append(element('span', `${payout.name} · ${payout.to}`), element('span', `${payout.amountUSDC} USDC`));
+        preview.append(line);
+      }
+    }
+  }
+
+  const proofs = select('proofs');
+  proofs.replaceChildren();
+  const proofList = element('ul', '');
+  for (const proof of data.proofs ?? []) {
+    const item = element('li', '');
+    item.append(link(proof.label, proof.href, ['celoscan.io', '8004scan.io', 'www.8004scan.io', 'repo.sourcify.dev']));
+    if (proof.detail) item.append(element('p', proof.detail, 'muted'));
+    proofList.append(item);
+  }
+  proofs.append(data.proofs?.length ? proofList : element('p', 'No proofs configured'));
 
   const identity = select('identity');
   identity.replaceChildren(data.identity

@@ -4,13 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ProxyPin status</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <script src="/status.js" defer></script>
 </head>
 <body>
   <main>
     <header>
-      <div><h1>ProxyPin</h1><p>Celo mainnet · Payroll status</p></div>
+      <div>
+        <h1>ProxyPin</h1>
+        <p id="subtitle">Celo mainnet · Payroll status</p>
+      </div>
       <button type="button" id="refresh">Refresh</button>
     </header>
     <p id="notice" role="status"></p>
@@ -19,9 +23,14 @@
       <section><h2>Session key</h2><div id="session"></div></section>
     </div>
     <section>
-      <h2>USDC pin</h2><div id="pin"></div>
+      <h2>Pinned USDC</h2>
+      <div id="pin"></div>
+      <dl id="pin-fields"></dl>
       <details id="pin-data" hidden><summary>Stored pin, live values and slots</summary><pre></pre></details>
     </section>
+    <section><h2>Safety rails</h2><div id="safety"></div></section>
+    <section><h2>Batch preview</h2><div id="preview"></div></section>
+    <section><h2>Mainnet proofs</h2><div id="proofs"></div></section>
     <section><h2>ERC-8004 identity</h2><div id="identity"></div></section>
     <section><h2>Recent runs</h2><div id="runs"></div></section>
   </main>

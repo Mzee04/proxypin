@@ -3,7 +3,7 @@ import { open, readFile, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { parseEnv } from 'node:util';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
-import { ENV_PATH, ROOT } from '../config.ts';
+import { ENV_PATH, readSecret, ROOT } from '../config.ts';
 import { walletPath, writeJson } from '../state.ts';
 
 export const ADMIN_FIELD = 'ALTANA_ADMIN_PRIVATE_KEY';
@@ -12,6 +12,11 @@ export const SESSION_FIELD = 'AGENT_SESSION_PRIVATE_KEY';
 export function privateKey(value: string | undefined, field: string): `0x${string}` {
   if (!value || !/^0x[\da-f]{64}$/i.test(value)) throw new Error(`Set ${field} in .env.`);
   return value as `0x${string}`;
+}
+
+/// Loads one signing key. Revoke and direct transactions ask for the admin field only.
+export function signingKey(field: typeof ADMIN_FIELD | typeof SESSION_FIELD) {
+  return privateKey(readSecret(field), field);
 }
 
 export async function newKeys() {

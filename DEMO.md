@@ -90,3 +90,5 @@ Altana SDK 1.1.0 re-prices at execute. ProxyPin checks a fresh quote after appro
    Substitute both addresses before running. Add the resulting public links and IDs to the README placeholders.
 
 10. Remove `PROXYPIN_ALLOW_MAINNET=yes` from `.env`.
+
+The steps above are the recorded v1 demo. `PinCheckRouter` is a separate strict mode in this repository. Leave `PINCHECK_ROUTER_ADDRESS` empty for the recorded session. Deploying or approving a router would be a new transaction and does not change the PinCheck address or the hashes already listed in the README.

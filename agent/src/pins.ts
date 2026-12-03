@@ -56,7 +56,8 @@ function slotAddress(word: Hex): Address {
 export async function livePin(client: PublicClient, blockNumber?: bigint) {
   const block = blockNumber ?? (await client.getBlockNumber({ cacheTime: 0 })) - 3n;
   const read = { address: USDC, blockNumber: block } as const;
-  const [impl, admin, symbol, decimals, proxyCode, words] = await Promise.all([
+  const [header, impl, admin, symbol, decimals, proxyCode, words] = await Promise.all([
+    client.getBlock({ blockNumber: block }),
     client.readContract({ ...read, abi: GETTERS, functionName: 'implementation' }),
     client.readContract({ ...read, abi: GETTERS, functionName: 'admin' }),
     client.readContract({ ...read, abi: TOKEN_ABI, functionName: 'symbol' }),
@@ -75,6 +76,7 @@ export async function livePin(client: PublicClient, blockNumber?: bigint) {
   const code = await requireCode(client, impl, 'USDC implementation', block);
   return {
     block,
+    timestamp: header.timestamp,
     slots: { zosImpl, zosAdmin, eip1967Impl, eip1967Beacon, eip1967Admin },
     pin: { impl, admin, proxyCodehash: keccak256(proxyCode), implCodehash: keccak256(code), active: true } satisfies Pin,
   };

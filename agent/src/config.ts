@@ -21,23 +21,59 @@ export const TOKEN_ABI = parseAbi([
 ]);
 export const ROOT = new URL('../../', import.meta.url);
 export const ENV_PATH = new URL('.env', ROOT);
-const SECRET_FIELDS = new Set(['ALTANA_ADMIN_PRIVATE_KEY', 'AGENT_SESSION_PRIVATE_KEY']);
+export const SECRET_FIELDS = ['ALTANA_ADMIN_PRIVATE_KEY', 'AGENT_SESSION_PRIVATE_KEY'] as const;
+const SECRET_FIELD_SET = new Set<string>(SECRET_FIELDS);
 
-export function env({ secrets = false } = {}) {
-  let file: Record<string, string | undefined> = {};
+export function stripSecretLines(source: string) {
+  return source.split(/\r?\n/).filter(line =>
+    !/^\s*(?:export\s+)?(?:ALTANA_ADMIN_PRIVATE_KEY|AGENT_SESSION_PRIVATE_KEY)\s*=/.test(line),
+  ).join('\n');
+}
+
+/// Public configuration. Private keys are never copied into the result, including values injected by the process environment.
+export function publicEnvFrom(source: string, processEnv: NodeJS.ProcessEnv = {}) {
+  const file = parseEnv(stripSecretLines(source));
+  for (const [key, value] of Object.entries(processEnv)) {
+    if (value !== undefined && !SECRET_FIELD_SET.has(key)) file[key] = value;
+  }
+  for (const field of SECRET_FIELDS) delete file[field];
+  return file;
+}
+
+/// One named secret from an env file. The other key is not returned.
+export function readSecretFrom(source: string, field: typeof SECRET_FIELDS[number]) {
+  for (const line of source.split(/\r?\n/)) {
+    const match = line.match(/^\s*(?:export\s+)?([A-Za-z0-9_]+)\s*=\s*(.*?)\s*$/);
+    if (!match || match[1] !== field) continue;
+    let value = match[2];
+    if ((value.startsWith('"') && value.endsWith('"') && value.length >= 2) ||
+        (value.startsWith("'") && value.endsWith("'") && value.length >= 2)) {
+      value = value.slice(1, -1);
+    }
+    return value;
+  }
+}
+
+export function readSecret(field: typeof SECRET_FIELDS[number]) {
+  let source: string;
   try {
-    const input = readFileSync(ENV_PATH, 'utf8');
-    const selected = secrets ? input : input.split(/\r?\n/).filter(line =>
-      !/^\s*(?:export\s+)?(?:ALTANA_ADMIN_PRIVATE_KEY|AGENT_SESSION_PRIVATE_KEY)\s*=/.test(line),
-    ).join('\n');
-    file = parseEnv(selected);
+    source = readFileSync(ENV_PATH, 'utf8');
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    throw new Error(`Set ${field} in .env.`);
   }
-  for (const [key, value] of Object.entries(process.env)) {
-    if (value !== undefined && !SECRET_FIELDS.has(key)) file[key] = value;
+  const value = readSecretFrom(source, field);
+  if (!value) throw new Error(`Set ${field} in .env.`);
+  return value;
+}
+
+export function env() {
+  try {
+    return publicEnvFrom(readFileSync(ENV_PATH, 'utf8'), process.env);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    return publicEnvFrom('', process.env);
   }
-  return file;
 }
 
 export function address(value: string | undefined, label: string): Address {
@@ -80,6 +116,7 @@ export async function verifyAltana(client: PublicClient) {
 }
 
 export function usdcUnits(value: string, label: string): bigint {
+  if (value.length > 80) throw new Error(`${label} is too long.`);
   if (!/^(?:0|[1-9]\d*)(?:\.\d{1,6})?$/.test(value)) throw new Error(`${label} must have up to six decimal places.`);
   const [whole, fraction = ''] = value.split('.');
   const units = BigInt(whole) * 1_000_000n + BigInt(fraction.padEnd(6, '0'));

@@ -43,7 +43,7 @@ Started `node --import tsx web/server.ts` with the Forno RPC. The root, styleshe
 
 ## Owner-run verification
 
-- The live relay flows, deployment, pin writes, payout, mismatch, revocation and ERC-8004 registration require the owner-run mainnet demo. There are no recorded relay funding quotes or mainnet receipts for ProxyPin yet.
+- The live relay flows, deployment, pin writes, payout, mismatch, revocation and ERC-8004 registration were later completed by the owner. The transaction hashes, the ERC-8004 agent id, the Sourcify match, and the named-user payout are recorded in the README. This file's November counts describe the local suites from that date.
 - Inner-call tags appear inside the relay transaction's input but not at its end, and whether the hackathon's indexer credits them is unconfirmed. The fork verified suffixed calls. Local tests checked both marker positions and `verifyTx` behavior with fixture input.
 - The chain guard has unit coverage for both chain IDs. The mainnet payment configuration was exercised only with read-only calls. Celo Sepolia execution is outside the demo.
 - On-chain storage-proof verification is a stretch item. The network suite verifies header encoding only.

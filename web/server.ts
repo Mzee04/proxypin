@@ -7,6 +7,7 @@ const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/status.js', ['status.js', 'text/javascript; charset=utf-8']],
   ['/style.css', ['style.css', 'text/css; charset=utf-8']],
+  ['/favicon.svg', ['favicon.svg', 'image/svg+xml']],
 ]);
 
 createServer(async (request, response) => {
@@ -18,18 +19,19 @@ createServer(async (request, response) => {
     return;
   }
   try {
-    if (request.url === '/api/status') {
+    const pathname = new URL(request.url ?? '/', 'http://127.0.0.1').pathname;
+    if (pathname === '/api/status') {
       const body = json(await status());
       response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }).end(body);
       return;
     }
-    const asset = assets.get(request.url ?? '');
+    const asset = assets.get(pathname);
     if (!asset) {
       response.writeHead(404).end('Page unavailable');
       return;
     }
-    const [path, type] = asset;
-    const body = await readFile(new URL(path, import.meta.url));
+    const [file, type] = asset;
+    const body = await readFile(new URL(file, import.meta.url));
     response.writeHead(200, { 'Content-Type': type }).end(body);
   } catch (error) {
     if (!response.headersSent) response.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' });
