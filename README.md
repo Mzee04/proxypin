@@ -17,6 +17,8 @@ The live Celo mainnet session allowlists only `PinCheckRouter.pay`, so the sessi
 
 **Demo video:** [https://youtu.be/4XL05Stgfq0](https://youtu.be/4XL05Stgfq0) (unlisted 1080p walkthrough)
 
+**Live URL:** [https://proxypin-allahumuhyy767-3163s-projects.vercel.app](https://proxypin-allahumuhyy767-3163s-projects.vercel.app)
+
 - **PinCheck** — [0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19](https://celoscan.io/address/0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19)
 - **PinCheckRouter** — [0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD](https://celoscan.io/address/0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD)
 - **ERC-8004 agent** — [#10235](https://8004scan.io/agents/celo/10235)
@@ -258,7 +260,7 @@ Inner-call tags sit inside relayed payment transactions before the end of the ou
 
 ## Submission details
 
-- Live URL — pending
+- Live URL — [https://proxypin-allahumuhyy767-3163s-projects.vercel.app](https://proxypin-allahumuhyy767-3163s-projects.vercel.app)
 - Demo video — [https://youtu.be/4XL05Stgfq0](https://youtu.be/4XL05Stgfq0) (unlisted 1080p walkthrough)
 - PinCheck contract — [0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19](https://celoscan.io/address/0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19), Sourcify **exact match** ([repo.sourcify.dev](https://repo.sourcify.dev/42220/0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19))
 - PinCheckRouter contract — [0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD](https://celoscan.io/address/0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD), Sourcify **exact match** ([repo.sourcify.dev](https://repo.sourcify.dev/42220/0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD))
@@ -314,6 +316,6 @@ The relay builds the grant, session payout, identity and revoke transactions its
 
 ## Next steps
 
-- Add the live URL above once a public demo URL exists. The walkthrough video is at [https://youtu.be/4XL05Stgfq0](https://youtu.be/4XL05Stgfq0).
+- The walkthrough video is at [https://youtu.be/4XL05Stgfq0](https://youtu.be/4XL05Stgfq0). The public demo page is at [https://proxypin-allahumuhyy767-3163s-projects.vercel.app](https://proxypin-allahumuhyy767-3163s-projects.vercel.app).
 - The router session expires on 2026-12-07 at 07:07 WAT, before the 10:00 WAT submission deadline. After that `isValidKey` reads false and a new grant needs a new session key and about 9 CELO for KeyStore registration.
 - Add storage-proof verification for EIP-1967 tokens such as USD₮. The core release uses callable getters for its on-chain check. The live block-header hash test provides a starting point for the proof work.

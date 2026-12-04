@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ProxyPin — payroll that checks the USDC proxy first</title>
+  <meta name="description" content="ProxyPin is a payroll agent that pays contractors in USDC from an Altana smart wallet on Celo mainnet. Before every payout it checks, on-chain, that the USDC proxy has not been pointed at different code.">
+  <link rel="icon" href="./proxypin-logo-512.png" type="image/png">
+  <style>
+    :root {
+      --lime: #C5EA07;
+      --green: #0A5A24;
+      --ink: #0B120C;
+      --paper: #F4F7EB;
+      --muted: #3C4A3E;
+      --card: #FFFFFF;
+      --line: #D7E0C6;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+      background: var(--paper);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+    a { color: var(--green); }
+    a:hover { color: #053816; }
+    header {
+      background: var(--ink);
+      color: var(--lime);
+      padding: 2.4rem 1.5rem 2.2rem;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; }
+    .brand { display: flex; gap: 1.15rem; align-items: center; }
+    .brand img {
+      width: 96px; height: 96px;
+      border-radius: 20px;
+      background: var(--lime);
+    }
+    h1 { margin: 0; font-size: 2.2rem; letter-spacing: -0.03em; color: #fff; }
+    .tagline { margin: 0.25rem 0 0; color: var(--lime); font-weight: 600; }
+    .meta { margin: 0.7rem 0 0; color: #C9D6B4; font-size: 0.95rem; }
+    main { padding: 2rem 1.5rem 3.5rem; }
+    section { margin: 0 0 2rem; }
+    h2 {
+      margin: 0 0 0.7rem;
+      font-size: 1.25rem;
+      letter-spacing: -0.02em;
+    }
+    .lede { font-size: 1.08rem; max-width: 46rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 1rem 1.1rem;
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+    th, td { text-align: left; padding: 0.55rem 0.4rem; vertical-align: top; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); font-weight: 600; width: 11.5rem; }
+    tr:last-child th, tr:last-child td { border-bottom: 0; }
+    code, .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.86em;
+      word-break: break-all;
+    }
+    .video {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+    }
+    .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    .links { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+    .btn {
+      display: inline-block;
+      background: var(--green);
+      color: #fff;
+      text-decoration: none;
+      padding: 0.55rem 0.9rem;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .btn.alt { background: var(--ink); color: var(--lime); }
+    .btn:hover { color: #fff; filter: brightness(1.08); }
+    footer {
+      padding: 1.2rem 1.5rem 2.4rem;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap brand">
+      <img src="./proxypin-logo-512.png" alt="ProxyPin logo: a pin through a verified shield">
+      <div>
+        <h1>ProxyPin</h1>
+        <p class="tagline">A payroll agent that checks the USDC proxy before every payout.</p>
+        <p class="meta">Celo mainnet · Altana smart wallet · ERC-8004 agent #10235 · tag <span class="mono">celo_036f1d881df3</span></p>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <section>
+      <h2>What it does</h2>
+      <p class="lede">ProxyPin pays contractors in USDC from an Altana smart wallet on Celo mainnet. Celo USDC is an upgradeable proxy, so an unattended agent can keep paying through changed code if the implementation or admin moves after review. Before every payout ProxyPin checks, on-chain, that the pinned proxy code hash, implementation, admin, and implementation code hash still match. The live session key may call only <code>PinCheckRouter.pay</code>, which runs <code>PinCheck.check(USDC)</code> and then <code>transferFrom</code> in the same transaction. A direct <code>USDC.transfer</code> with that key is refused by the relay, and a repeated payout in the same Unix week is refused by the router.</p>
+      <p class="links">
+        <a class="btn" href="https://github.com/Mzee04/proxypin">GitHub repo</a>
+        <a class="btn alt" href="https://youtu.be/4XL05Stgfq0">Demo video</a>
+        <a class="btn alt" href="https://8004scan.io/agents/celo/10235">ERC-8004 #10235</a>
+      </p>
+    </section>
+
+    <section>
+      <h2>Walkthrough video</h2>
+      <div class="video">
+        <iframe
+          src="https://www.youtube-nocookie.com/embed/4XL05Stgfq0"
+          title="ProxyPin demo: a payroll agent that checks the USDC proxy before every payout"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowfullscreen
+          referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      </div>
+      <p><a href="https://youtu.be/4XL05Stgfq0">https://youtu.be/4XL05Stgfq0</a> (unlisted 1080p walkthrough)</p>
+    </section>
+
+    <section>
+      <h2>Live contracts on Celo mainnet</h2>
+      <div class="card">
+        <table>
+          <tr>
+            <th>PinCheck</th>
+            <td><a class="mono" href="https://celoscan.io/address/0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19">0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19</a></td>
+          </tr>
+          <tr>
+            <th>PinCheckRouter</th>
+            <td><a class="mono" href="https://celoscan.io/address/0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD">0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD</a></td>
+          </tr>
+          <tr>
+            <th>Altana wallet</th>
+            <td><a class="mono" href="https://celoscan.io/address/0xe64FAA6682f6adeaC39323B05094CEE843Fe9718">0xe64FAA6682f6adeaC39323B05094CEE843Fe9718</a></td>
+          </tr>
+          <tr>
+            <th>ERC-8004 agent</th>
+            <td><a href="https://8004scan.io/agents/celo/10235">#10235</a></td>
+          </tr>
+          <tr>
+            <th>Attribution tag</th>
+            <td><code>celo_036f1d881df3</code></td>
+          </tr>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>Key mainnet transactions</h2>
+      <div class="card">
+        <table>
+          <tr>
+            <th>Router deploy</th>
+            <td><a class="mono" href="https://celoscan.io/tx/0x807a48a7f50571ef22e738321c0fdf3c7a2a2fbc14fa6f67ac275e278791d3de">0x807a48a7f50571ef22e738321c0fdf3c7a2a2fbc14fa6f67ac275e278791d3de</a></td>
+          </tr>
+          <tr>
+            <th>Owner pay</th>
+            <td><a class="mono" href="https://celoscan.io/tx/0x459f1ff65a907f745afcdc4845655666382a328132d03cdba5584c49f35564c1">0x459f1ff65a907f745afcdc4845655666382a328132d03cdba5584c49f35564c1</a></td>
+          </tr>
+          <tr>
+            <th>Session grant</th>
+            <td><a class="mono" href="https://celoscan.io/tx/0xd002016e645f4522bd9c1cc39cdb167e01a0b7d1ed1986595c8a5b4d649e24be">0xd002016e645f4522bd9c1cc39cdb167e01a0b7d1ed1986595c8a5b4d649e24be</a></td>
+          </tr>
+          <tr>
+            <th>Session payout</th>
+            <td><a class="mono" href="https://celoscan.io/tx/0x58cd8e0d9bab9b425182fdff0c625773c1f16c1b446afa62bba7419522726eb6">0x58cd8e0d9bab9b425182fdff0c625773c1f16c1b446afa62bba7419522726eb6</a></td>
+          </tr>
+        </table>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap">Built for Celo Agents Open for Business · Altana Smart Agentic Wallets · <a href="https://github.com/Mzee04/proxypin">github.com/Mzee04/proxypin</a></div>
+  </footer>
+</body>
+</html>

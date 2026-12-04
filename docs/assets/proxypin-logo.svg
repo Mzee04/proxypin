@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="ProxyPin">
+  <rect width="1024" height="1024" fill="#C5EA07"/>
+  <!-- pin head -->
+  <circle cx="512" cy="198" r="42" fill="#0A5A24"/>
+  <circle cx="512" cy="198" r="16" fill="#C5EA07"/>
+  <!-- pin flange -->
+  <path d="M454 250c0-18 26-34 58-34s58 16 58 34c0 10-8 16-16 22H470c-8-6-16-12-16-22z" fill="#0A5A24"/>
+  <!-- pin needle -->
+  <rect x="500" y="268" width="24" height="52" rx="8" fill="#06401A"/>
+  <!-- shield -->
+  <path d="M512 260
+           C700 260 790 330 790 520
+           C790 700 650 820 512 900
+           C374 820 234 700 234 520
+           C234 330 324 260 512 260Z" fill="#0A5A24"/>
+  <path d="M512 330
+           C662 330 720 388 720 530
+           C720 678 610 778 512 844
+           C414 778 304 678 304 530
+           C304 388 362 330 512 330Z" fill="#FFFFFF"/>
+  <!-- inner arch -->
+  <path d="M400 620 V500 C400 400 624 400 624 500 V620"
+        fill="none" stroke="#C5EA07" stroke-width="28" stroke-linecap="round"/>
+  <!-- check -->
+  <path d="M430 560 L490 620 L620 470"
+        fill="none" stroke="#0A5A24" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- shield base shade -->
+  <path d="M304 640 C360 760 440 820 512 868 C584 820 664 760 720 640
+           C720 700 610 800 512 844 C414 800 304 700 304 640Z" fill="#06401A" opacity="0.9"/>
+</svg>
