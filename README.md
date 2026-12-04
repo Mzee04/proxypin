@@ -66,7 +66,7 @@ owner: revoke session -> agent's next quote is refused -> isValidKey = false
 
 - **On-chain.** PinCheck verifies the proxy's bytecode hash, calls the public `implementation()` and `admin()` getters, and verifies the implementation's bytecode hash. The batch reverts if the pin does not match. A zero pinned admin skips the admin comparison. The owner can set or clear a pin.
 - **Off-chain.** The agent reads the legacy ZeppelinOS implementation and admin slots, compares them with the getters, checks that the EIP-1967 implementation, admin and beacon slots are empty, and compares live values with the on-chain pin. The reads use a common block three blocks behind the RPC head. The on-chain check runs at execution.
-- **Session policy.** The live session (granted on 4 December 2026) allowlists exactly one call, `PinCheckRouter.pay((address,uint256)[])` on [0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD](https://celoscan.io/address/0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD). `pay` calls `PinCheck.check(USDC)` and then `transferFrom`, so the check cannot be skipped. The session also has a 3 USDC per Altana week spend limit and a 72-hour expiry, and the owner can revoke it. The earlier v1 session, which allowlisted `PinCheck.check` and `USDC.transfer` separately, let a key holder call USDC directly. It was revoked, and a revoked KeyStore key cannot be registered again, so v2 uses a new session key.
+- **Session policy.** The live session (granted 4 December 2026 at 18:57 WAT, key `0xA04fc4A6F0267EfDF0b66cCf1d72d9957fBe04a4`) allowlists exactly one call, `PinCheckRouter.pay((address,uint256)[])` on [0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD](https://celoscan.io/address/0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD). `pay` calls `PinCheck.check(USDC)` and then `transferFrom`, so the check cannot be skipped. The session has a 3 USDC per Altana week spend limit and expires 18 December 2026 at 18:56 WAT, and the owner can revoke it. The earlier v2 router session (`0x17D02d17f7D711c576127ae1fCE24D45c8c74586`) was revoked before this grant because it expired at 07:07 WAT on 7 December, three hours before the submission deadline. The v1 session, which allowlisted `PinCheck.check` and `USDC.transfer` separately, was revoked earlier.
 - **Scope.** The first check covers the current getters and bytecode hashes. It does not review token behavior or detect a change that was made and reversed before execution. The fork tests demonstrate the batch behavior with a local atomic batcher. Live relay behavior is part of the mainnet demo.
 
 ## Payment enforcement
@@ -122,7 +122,19 @@ sequenceDiagram
     K-->>A: refused, call not in the session allowlist
 ```
 
-Live v2 state on Celo mainnet (all times 4 December 2026):
+Live v3 state after the Loops-issued tag `celo_bfbdb432be74` (4 December 2026, evening, Africa/Lagos):
+
+After Loops issued the submission tag `celo_bfbdb432be74` on 4 December 2026 (evening, Africa/Lagos):
+
+| Step | Transaction | Attribution |
+| --- | --- | --- |
+| Owner calls `router.pay([0.006 USDC])` directly (new batch id for this Unix week), 108,049 gas, 18:55:47 WAT | [0xee8d4ad4…418e](https://celoscan.io/tx/0xee8d4ad4e2589eb2d5eefffd2249734ad3a12e0cce910676fb46c3032fa9418e) (block 84506189) | `celo_bfbdb432be74`, marker at end, `from` is the agent wallet |
+| Owner 0.01 CELO tagged transfer to the same demo recipient, 22,370 gas, 18:55:49 WAT | [0xaae36152…f911](https://celoscan.io/tx/0xaae36152ba19b72e640f77b974f60e952968fbae93a47b2561793263996bf911) (block 84506191) | `celo_bfbdb432be74`, marker at end, `from` is the agent wallet |
+| **v2 session revoke** of `0x17D02d17f7D711c576127ae1fCE24D45c8c74586` (`isValidKey = false`), 0.004756 USDC relay fee, 18:56:37 WAT | [0x43c34398…5d73](https://celoscan.io/tx/0x43c3439851a9cd08e9f09e9e0ff839784d4286b6b5fab62f3d1efc0d11cf5d73) (block 84506239) | none (relay-built `Orchestrator.execute`) |
+| **v3 session grant** for key `0xA04fc4A6F0267EfDF0b66cCf1d72d9957fBe04a4`: allowlist `PinCheckRouter.pay` only, 3 USDC per week, expiry 2026-12-18 18:56 WAT, 0.010886 USDC + 9.492 CELO, 18:57:04 WAT | [0x5a4eb1e2…e970](https://celoscan.io/tx/0x5a4eb1e21e8615381080da1c50cf8103b3bccb7e0e10892235985f26e21fe970) (block 84506266) | none (relay-built `Orchestrator.execute`) |
+| **v3 session payout** `router.pay([0.007 USDC])`, inner call tagged, 248,180 gas, 18:58:00 WAT | [0x5cdb35e6…0cfd](https://celoscan.io/tx/0x5cdb35e652968f301155bfefdd4ca5173e229e0fd6d25d200a91b3faf69d0cfd) (block 84506322) | inner-call suffix `celo_bfbdb432be74` present, not at end of the outer input |
+
+Earlier v2 state on Celo mainnet (all times 4 December 2026, morning; tag `celo_036f1d881df3`):
 
 | Step | Transaction | Attribution (`verifyTx`) |
 | --- | --- | --- |
@@ -311,6 +323,11 @@ Refusals recorded before submission (no transaction, no fee):
 | Session grant, router-only `0xd002016e…` | none | no | no |
 | ERC-8004 registration `0x9422c13a…` | none | no | no |
 | Session revoke `0xe984c9cb…` | none | no | no |
+| Owner `router.pay` 0.006 USDC `0xee8d4ad4…` | `celo_bfbdb432be74` | yes | yes |
+| 0.01 CELO transfer `0xaae36152…` | `celo_bfbdb432be74` | yes | yes |
+| v3 session payout `0x5cdb35e6…` | none (outer input) | no | yes (inner call, `celo_bfbdb432be74`) |
+| v3 session grant `0x5a4eb1e2…` | none | no | no |
+| v2 session revoke `0x43c34398…` | none | no | no |
 
 The relay builds the grant, session payout, identity and revoke transactions itself, so ProxyPin cannot append the outer tag to them.
 
