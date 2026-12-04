@@ -22,7 +22,7 @@ The live Celo mainnet session allowlists only `PinCheckRouter.pay`, so the sessi
 - **PinCheck** — [0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19](https://celoscan.io/address/0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19)
 - **PinCheckRouter** — [0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD](https://celoscan.io/address/0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD)
 - **ERC-8004 agent** — [#10235](https://8004scan.io/agents/celo/10235)
-- **Attribution tag** — `celo_036f1d881df3`
+- **Attribution tag** — `celo_bfbdb432be74` (Loops-issued entry tag). Transactions sent before submission used `celo_036f1d881df3` and cannot be retagged.
 
 ## Session-key and pin-check flow
 
@@ -71,7 +71,7 @@ owner: revoke session -> agent's next quote is refused -> isValidKey = false
 
 ## Payment enforcement
 
-`PinCheck.sol` is unchanged and remains the contract at [0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19](https://celoscan.io/address/0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19). On 4 December 2026 the v2 `PinCheckRouter` was deployed on Celo mainnet at [0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD](https://celoscan.io/address/0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD) (Sourcify [exact match](https://repo.sourcify.dev/42220/0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD)), bound to that PinCheck and to USDC. The demo wallet approved it for the 3 USDC weekly cap and granted a session that may call only `pay`. The router deployment and approval are direct transactions with the `celo_036f1d881df3` attribution tag at the end of the input. The session grant and the session payout are built and submitted by the Altana relay.
+`PinCheck.sol` is unchanged and remains the contract at [0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19](https://celoscan.io/address/0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19). On 4 December 2026 the v2 `PinCheckRouter` was deployed on Celo mainnet at [0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD](https://celoscan.io/address/0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD) (Sourcify [exact match](https://repo.sourcify.dev/42220/0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD)), bound to that PinCheck and to USDC. The demo wallet approved it for the 3 USDC weekly cap and granted a session that may call only `pay`. The router deployment and approval are direct transactions. Their calldata ends with the then-current tag `celo_036f1d881df3`. After Loops issued the submission tag `celo_bfbdb432be74`, later owner-direct transactions use that new suffix. Session grants and session payouts are built and submitted by the Altana relay: the suffix is appended to the inner `router.pay` call (not the outer `Orchestrator.execute` input). `verifyTx` / `verifyIntents` decode that inner suffix. Credit the smart-wallet sender `0xe64FAA6682f6adeaC39323B05094CEE843Fe9718`, not the relay's outer `from`.
 
 ### v1 atomic batch (recorded first, now revoked)
 
@@ -178,7 +178,7 @@ Run `npm run keys:new` as the wallet owner. It creates or fills empty key fields
 | `ALTANA_ADMIN_PRIVATE_KEY`, `AGENT_SESSION_PRIVATE_KEY` | Separate keys saved only in `.env`. |
 | `PINCHECK_ADDRESS` | Set to the deployed PinCheck address. |
 | `PINCHECK_ROUTER_ADDRESS` | v2 router, `0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD` on Celo mainnet. When set, grants allowlist only `PinCheckRouter.pay` and payments go through it. Empty uses the v1 allowlist. |
-| `PROXYPIN_REPO_SLUG`, `ATTRIBUTION_CODE` | Set the registered repository slug and its assigned code. The SDK must derive the same code from the slug. |
+| `PROXYPIN_REPO_SLUG`, `ATTRIBUTION_CODE` | Set the public repository slug and the Loops-issued attribution code (currently `celo_bfbdb432be74`). The issued code is what Loops credits. A `codeFromRepo` or `codeFromHostname` value is a different code and will not be credited on its own. |
 | `PROXYPIN_PUBLIC_URL` | Optional HTTPS identity endpoint. The repository URL is the default. |
 | `SESSION_WEEKLY_CAP_USDC` | USDC spend cap per Altana week, including relay fees. Also the router approval amount. Defaults to 3. See [Spend windows](#spend-windows). |
 | `SESSION_FEE_CAP_USDC` | Local per-payment relay quote limit. Defaults to 1. |
