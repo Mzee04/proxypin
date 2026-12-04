@@ -15,10 +15,15 @@ describe('attribution', () => {
     expect(toDataSuffix(TEST_CODE)).toBe(suffix);
     expect(fromDataSuffix(suffix)).toMatchObject({ codes: [TEST_CODE], schemaId: 0 });
   });
-  it('requires the matching repository code', () => {
+  it('accepts a valid issued code even when it differs from codeFromRepo', () => {
     const slug = 'example/proxypin';
+    const issued = 'celo_bfbdb432be74';
+    expect(attributionCode({ PROXYPIN_REPO_SLUG: slug, ATTRIBUTION_CODE: issued })).toBe(issued);
     expect(attributionCode({ PROXYPIN_REPO_SLUG: slug, ATTRIBUTION_CODE: codeFromRepo(slug) })).toBe(codeFromRepo(slug));
+    expect(codeFromRepo(slug)).not.toBe(issued);
     expect(() => attributionCode({ PROXYPIN_REPO_SLUG: slug, ATTRIBUTION_CODE: TEST_CODE })).toThrow();
+    expect(() => attributionCode({ PROXYPIN_REPO_SLUG: slug, ATTRIBUTION_CODE: 'Celo_Bad' })).toThrow();
+    expect(() => attributionCode({ PROXYPIN_REPO_SLUG: 'bad', ATTRIBUTION_CODE: issued })).toThrow();
   });
   it('distinguishes a nested marker from an outer tag', async () => {
     const hash = `0x${'ab'.repeat(32)}` as const;

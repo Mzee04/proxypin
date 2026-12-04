@@ -91,7 +91,7 @@ Altana SDK 1.1.0 re-prices at execute. ProxyPin checks a fresh quote after appro
 
 10. Remove `PROXYPIN_ALLOW_MAINNET=yes` from `.env`.
 
-The steps above are the first, v1 recording. The live Celo mainnet session is v2, the strict router. It was run on 4 December 2026 as follows. Every direct transaction carries the `celo_036f1d881df3` tag.
+The steps above are the first, v1 recording. The live Celo mainnet session is v2, the strict router. It was run on 4 December 2026 as follows. Every direct transaction now carries the Loops-issued tag `celo_bfbdb432be74`. Earlier v2 setup transactions carried `celo_036f1d881df3`.
 
 ```sh
 npm run deploy:router:plan
