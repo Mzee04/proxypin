@@ -150,7 +150,7 @@ export async function routerPlan() {
     sessionCalls: sessionCalls(checker, router),
     approve: { to: USDC, function: 'approve(address,uint256)', spender: router, amount: formatUnits(amount, 6) },
     independentStop: { to: USDC, function: 'approve(address,uint256)', spender: router, amount: '0' },
-    note: 'Leave PINCHECK_ROUTER_ADDRESS unset to keep the live v1 session. Approval uses the admin key and does not use the session key.',
+    note: 'The approval uses the admin key and does not use the session key. Clear it with npm run router:revoke-allowance.',
   }));
 }
 

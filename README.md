@@ -7,15 +7,17 @@ ProxyPin makes the on-chain pinned values a first check for every payment batch.
 ```text
 Payout CSV -> read slots, getters and code hashes at one Celo block
            -> compare with the pin stored in PinCheck -> get an Altana quote
-           -> Altana session batch
-                1. PinCheck.check(USDC)
-                2. USDC.transfer(recipient, amount)
-               ...
+           -> Altana session call, the only call the session key may make:
+                PinCheckRouter.pay(payouts)
+                  1. PinCheck.check(USDC)          reverts the whole call on a pin mismatch
+                  2. USDC.transferFrom(wallet, recipient, amount) for each recipient
 ```
+
+The live Celo mainnet session allowlists only `PinCheckRouter.pay`, so the session key cannot move USDC without the pin check running in the same transaction. A direct `USDC.transfer` by that key is refused by the relay (see [Enforcement proof](#enforcement-proof)). The earlier v1 design, which allowlisted `PinCheck.check` and `USDC.transfer` separately, is kept below as history.
 
 ## Session-key and pin-check flow
 
-Added after README feedback from our first named user, who asked for a diagram of the session-key steps.
+Added after README feedback from our first named user, who asked for a diagram of the session-key steps. The diagram shows the v1 flow that the named-user payout used. The v2 router flow is under [Payment enforcement](#payment-enforcement).
 
 ```mermaid
 sequenceDiagram
@@ -55,14 +57,14 @@ owner: revoke session -> agent's next quote is refused -> isValidKey = false
 
 - **On-chain.** PinCheck verifies the proxy's bytecode hash, calls the public `implementation()` and `admin()` getters, and verifies the implementation's bytecode hash. The batch reverts if the pin does not match. A zero pinned admin skips the admin comparison. The owner can set or clear a pin.
 - **Off-chain.** The agent reads the legacy ZeppelinOS implementation and admin slots, compares them with the getters, checks that the EIP-1967 implementation, admin and beacon slots are empty, and compares live values with the on-chain pin. The reads use a common block three blocks behind the RPC head. The on-chain check runs at execution.
-- **Session policy.** The v1 grant (now revoked) authorized `PinCheck.check(address)` and `USDC.transfer(address,uint256)` at their configured targets. The CLI puts the check first. A holder of that session key could also call USDC directly within the session policy. The allowlist, spend cap, expiry and owner revocation bounded that authority until the revoke. The v2 `PinCheckRouter` is deployed at [0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD](https://celoscan.io/address/0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD) and approved. A v2 session allowlists only `PinCheckRouter.pay`, so a direct `USDC.transfer` is outside its policy.
+- **Session policy.** The live session (granted on 4 December 2026) allowlists exactly one call, `PinCheckRouter.pay((address,uint256)[])` on [0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD](https://celoscan.io/address/0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD). `pay` calls `PinCheck.check(USDC)` and then `transferFrom`, so the check cannot be skipped. The session also has a 3 USDC per Altana week spend limit and a 72-hour expiry, and the owner can revoke it. The earlier v1 session, which allowlisted `PinCheck.check` and `USDC.transfer` separately, let a key holder call USDC directly. It was revoked, and a revoked KeyStore key cannot be registered again, so v2 uses a new session key.
 - **Scope.** The first check covers the current getters and bytecode hashes. It does not review token behavior or detect a change that was made and reversed before execution. The fork tests demonstrate the batch behavior with a local atomic batcher. Live relay behavior is part of the mainnet demo.
 
 ## Payment enforcement
 
-The recorded Celo mainnet session demo used v1. `PinCheck.sol` is unchanged and remains the contract at [0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19](https://celoscan.io/address/0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19). On 4 December 2026 the v2 `PinCheckRouter` was deployed on Celo mainnet at [0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD](https://celoscan.io/address/0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD) (Sourcify [exact match](https://repo.sourcify.dev/42220/0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD)), bound to that PinCheck and to USDC, and the demo wallet approved it for the 3 USDC weekly cap. A tagged payout through the router ran `PinCheck.check(USDC)` before the USDC pull. Every one of these direct transactions carries the `celo_036f1d881df3` attribution tag at the end of its input.
+`PinCheck.sol` is unchanged and remains the contract at [0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19](https://celoscan.io/address/0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19). On 4 December 2026 the v2 `PinCheckRouter` was deployed on Celo mainnet at [0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD](https://celoscan.io/address/0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD) (Sourcify [exact match](https://repo.sourcify.dev/42220/0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD)), bound to that PinCheck and to USDC. The demo wallet approved it for the 3 USDC weekly cap and granted a session that may call only `pay`. The router deployment and approval are direct transactions with the `celo_036f1d881df3` attribution tag at the end of the input. The session grant and the session payout are built and submitted by the Altana relay.
 
-### v1 atomic batch (live)
+### v1 atomic batch (recorded first, now revoked)
 
 ```text
 session allowlist: PinCheck.check(address), USDC.transfer(address,uint256)
@@ -70,9 +72,9 @@ batch:             1. PinCheck.check(USDC)
                    2. USDC.transfer(recipient, amount)
 ```
 
-Altana executes that batch atomically. The named-user payout, the mismatched USD₮ quote refusal, the revoke, and the post-revoke refusal all used this path. The residual case is a session key that calls `USDC.transfer` without putting `PinCheck.check` in the same batch. The weekly cap, expiry, and owner revoke still apply.
+Altana executes that batch atomically. The named-user payout, the mismatched USD₮ quote refusal, the revoke, and the post-revoke refusal all used this path. Its weakness was a session key that calls `USDC.transfer` without putting `PinCheck.check` in the same batch. v2 closes that gap.
 
-### v2 strict router (deployed and approved)
+### v2 strict router (live)
 
 `PinCheckRouter` is allowlisted alone. `pay` calls `PinCheck.check(token)` and then `transferFrom` for each recipient. A repeated list of recipient amounts settles once per Unix week. The week, chain, payer, and token are part of the batch id, so a retried or crashed batch cannot pay those recipients twice in that week.
 
@@ -86,16 +88,51 @@ owner:  USDC.approve(router, 0)                   stops pulls without the sessio
         session:revoke                            stops the key without the session key
 ```
 
-Live v2 state on Celo mainnet:
+```mermaid
+sequenceDiagram
+    autonumber
+    participant O as Owner (admin key)
+    participant K as Altana KeyStore + relay
+    participant A as Payroll agent (session key)
+    participant R as PinCheckRouter
+    participant P as PinCheck
+    participant U as Celo USDC proxy
+    O->>R: deploy PinCheckRouter(PinCheck, USDC)
+    O->>U: approve(router, 3 USDC)
+    O->>K: session:grant (allowlist PinCheckRouter.pay only, 3 USDC/week, 72 h)
+    A->>K: quote router.pay(payouts)
+    K->>R: pay(payouts) from the wallet
+    R->>P: check(USDC)
+    P->>U: compare proxy codehash, implementation(), admin(), impl codehash
+    alt pin matches
+        R->>U: transferFrom(wallet, recipient, amount)
+    else pin mismatch or batch already settled this week
+        R-->>K: revert, nothing is paid
+    end
+    A->>K: direct USDC.transfer
+    K-->>A: refused, call not in the session allowlist
+```
 
-| Step | Transaction | Attribution |
+Live v2 state on Celo mainnet (all times 4 December 2026):
+
+| Step | Transaction | Attribution (`verifyTx`) |
 | --- | --- | --- |
-| Deploy `PinCheckRouter(PinCheck, USDC)` at `0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD` | [0x807a48a7…d3de](https://celoscan.io/tx/0x807a48a7f50571ef22e738321c0fdf3c7a2a2fbc14fa6f67ac275e278791d3de) (block 84462591) | `celo_036f1d881df3` verified, marker at end |
-| `USDC.approve(router, 3 USDC)` from the demo wallet | [0xed81bfd5…44de](https://celoscan.io/tx/0xed81bfd5a3dc01e1c7eb0c2053223315e7b7fae594c9336cca1867bec9a344de) (block 84462608) | `celo_036f1d881df3` verified, marker at end |
-| `router.pay([0.01 USDC])` from the demo wallet: `PinCheck.check(USDC)` passed, then `transferFrom` | [0x459f1ff6…64c1](https://celoscan.io/tx/0x459f1ff65a907f745afcdc4845655666382a328132d03cdba5584c49f35564c1) (block 84462688) | `celo_036f1d881df3` verified, marker at end |
-| v2 session grant allowlisting only `PinCheckRouter.pay` | pending | relay-built |
+| Deploy `PinCheckRouter(PinCheck, USDC)` at `0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD`, 611,725 gas | [0x807a48a7…d3de](https://celoscan.io/tx/0x807a48a7f50571ef22e738321c0fdf3c7a2a2fbc14fa6f67ac275e278791d3de) (block 84462591) | `celo_036f1d881df3`, marker at end |
+| `USDC.approve(router, 3 USDC)` from the demo wallet, 55,991 gas | [0xed81bfd5…44de](https://celoscan.io/tx/0xed81bfd5a3dc01e1c7eb0c2053223315e7b7fae594c9336cca1867bec9a344de) (block 84462608) | `celo_036f1d881df3`, marker at end |
+| Owner calls `router.pay([0.01 USDC])` directly: `PinCheck.check(USDC)` then `transferFrom`, 125,149 gas | [0x459f1ff6…64c1](https://celoscan.io/tx/0x459f1ff65a907f745afcdc4845655666382a328132d03cdba5584c49f35564c1) (block 84462688) | `celo_036f1d881df3`, marker at end |
+| **Session grant** for key `0x17D02d17f7D711c576127ae1fCE24D45c8c74586`: allowlist `PinCheckRouter.pay` only, 3 USDC per week, expiry 2026-12-07 07:07 WAT (72 h), relay-built, 621,635 gas, relay fee about 0.0109 USDC | [0xd002016e…24be](https://celoscan.io/tx/0xd002016e645f4522bd9c1cc39cdb167e01a0b7d1ed1986595c8a5b4d649e24be) (block 84463719) | none (the relay builds the outer transaction) |
+| **Session payout** `router.pay([0.005 USDC])`, submitted by the session key through the relay: `Transfer` (relay fee), `PinCheck` event, `Transfer` (payout), `PayoutSent`, `BatchSettled` in one transaction, 248,180 gas, relay fee 0.005893 USDC | [0x58cd8e0d…6eb6](https://celoscan.io/tx/0x58cd8e0d9bab9b425182fdff0c625773c1f16c1b446afa62bba7419522726eb6) (block 84463925) | inner-call marker present, not at end of input |
 
-The v2 session grant is pending. The Altana quote for it on 4 December 2026 needs about 10.11 CELO for the new KeyStore key registration, and the wallet holds about 2.6 CELO. The previous v1 session is already revoked (`isValidKey = false`), so no session can call `USDC.transfer` directly today. The router payout above was sent by the wallet owner directly, which shows the on-chain order: the `PinCheck` event, then the USDC `Transfer`, `PayoutSent` and `BatchSettled` in one transaction. Once the wallet holds enough CELO, `npm run session:grant` with `PINCHECK_ROUTER_ADDRESS` set grants a session whose only allowed call is `pay`.
+### Enforcement proof
+
+`npm run enforce:proof -- <payouts.csv>` asks the relay to quote two calls with the live session key and never submits them. It records the result as a run and exits non-zero unless both are refused. Result on 4 December 2026 at 07:13 WAT (06:13 UTC), session `0x17D02d17f7D711c576127ae1fCE24D45c8c74586`:
+
+| Probe | Result |
+| --- | --- |
+| Direct `USDC.transfer(recipient, 1)` by the session key | Refused by the relay: "This session key is not allowed to make this call. Grant a new session key that allows it, as permissions cannot be widened." Nothing was signed or submitted. |
+| `router.pay` with the payout list that settled earlier in the same Unix week | Refused: `PinCheckRouter` reverted with `AlreadySettled` (`0xb196a44a`). A repeated payout cannot pay twice in one week. |
+
+The pin check itself is covered by the Foundry tests for `PinCheckRouter` (a changed implementation, admin or code hash reverts `pay` and moves nothing) and by the earlier mainnet USD₮ mismatch demo. After the session payout the recipient `0xc4084949C8d5Be40d111665f579f6556cD4618cF` held 0.015 USDC (0.01 from the owner call and 0.005 from the session), and the router allowance had 2.985 USDC left.
 
 ### Spend windows
 
@@ -107,7 +144,7 @@ Three separate limits apply to v2 payments, and their windows do not line up.
 
 A payout list that settled late in one Unix week can be paid again after Thursday 00:00 UTC only if the Altana spend window and the allowance both have room.
 
-Set `PINCHECK_ROUTER_ADDRESS` only after that router is deployed and approved. Leave it empty to keep the live v1 session. `npm run deploy:router:plan`, `npm run router:plan`, `npm run router:approve`, and `npm run router:revoke-allowance` are the owner commands. Revoke and the allowance clear take `data/.revoke.lock`, which is separate from the payment write lock, and both load only `ALTANA_ADMIN_PRIVATE_KEY`.
+`PINCHECK_ROUTER_ADDRESS` selects v2. With it set, a grant allowlists only `pay`, and payments go through the router. With it empty, the v1 allowlist applies. `npm run deploy:router:plan`, `npm run router:plan`, `npm run router:approve`, and `npm run router:revoke-allowance` are the owner commands. Revoke and the allowance clear take `data/.revoke.lock`, which is separate from the payment write lock, and both load only `ALTANA_ADMIN_PRIVATE_KEY`.
 
 Grant writes `data/revoke-target.json`. Payment commands do not update that file. Revoke reads it first and uses `session.json` only when the grant copy is missing.
 
@@ -131,7 +168,7 @@ Run `npm run keys:new` as the wallet owner. It creates or fills empty key fields
 | `CELO_RPC_URL` | Defaults to `https://forno.celo.org`. |
 | `ALTANA_ADMIN_PRIVATE_KEY`, `AGENT_SESSION_PRIVATE_KEY` | Separate keys saved only in `.env`. |
 | `PINCHECK_ADDRESS` | Set to the deployed PinCheck address. |
-| `PINCHECK_ROUTER_ADDRESS` | v2 router. The deployed router is `0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD`. When set, grants allowlist only `PinCheckRouter.pay`. Empty uses the v1 allowlist. |
+| `PINCHECK_ROUTER_ADDRESS` | v2 router, `0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD` on Celo mainnet. When set, grants allowlist only `PinCheckRouter.pay` and payments go through it. Empty uses the v1 allowlist. |
 | `PROXYPIN_REPO_SLUG`, `ATTRIBUTION_CODE` | Set the registered repository slug and its assigned code. The SDK must derive the same code from the slug. |
 | `PROXYPIN_PUBLIC_URL` | Optional HTTPS identity endpoint. The repository URL is the default. |
 | `SESSION_WEEKLY_CAP_USDC` | USDC spend cap per Altana week, including relay fees. Also the router approval amount. Defaults to 3. See [Spend windows](#spend-windows). |
@@ -160,6 +197,7 @@ ProxyPin records USDC balance changes after confirmed payouts and records USDC a
 | `npm run session:revoke`, `npm run agent:try-after-revoke -- demo-payout.csv` | Quote and revoke the session, then record a tiny payout attempt against the revoked session. Revoke does not wait on the payment write lock. |
 | `npm run deploy:router:plan`, `npm run router:plan` | Print the v2 router deployment plan, or the approve and independent allowance-clear plan. |
 | `npm run deploy:router`, `npm run router:approve`, `npm run router:revoke-allowance` | Owner-confirmed, tagged v2 deployment, weekly-cap approval, and allowance clear. The deployment and approval are recorded above. |
+| `npm run enforce:proof -- payouts.csv` | Quote a direct `USDC.transfer` and a same-week replay with the live router session. Both must be refused. Nothing is submitted. |
 | `npm run tags:verify -- <hash>` | Print `verifyTx`, whether the marker ends the input, and whether the marker appears anywhere in the input. |
 
 See [DEMO.md](DEMO.md) for the owner-run sequence. Quote amounts depend on the wallet and current relay prices. Direct sends cost CELO. KeyStore registration uses CELO, with two registrations for a new wallet. The agent requests USDC for its relay fee. The SDK quote shows the funding token for each leg. At the tested fork block the check call used 51,621 gas, estimated at 0.0104532525 CELO (about USD 0.00056) using 202.5 gwei and USD 0.054 per CELO. This estimate covers the check call. [Test results](TEST_RESULTS.md)
@@ -168,7 +206,7 @@ See [DEMO.md](DEMO.md) for the owner-run sequence. Quote amounts depend on the w
 
 The first Altana grant can register the wallet in the ERC-8004 identity registry in a separate transaction. ProxyPin saves the returned agent ID and shows the 8004scan link. Altana builds some account and registry calldata internally. The grant and revoke plans show the operations, permission settings and quoted costs exposed by the SDK. [Altana ERC-8004 reference](https://docs.altana.network/sdk/erc8004)
 
-Direct PinCheck transactions use `withAttribution` to append the code at the end of the outer input. ProxyPin appends ERC-8021 suffixes to the PinCheck and USDC calls inside its payment batch. Inner-call tags appear inside the relay transaction's input but not at its end, and whether the hackathon's indexer credits them is unconfirmed. The relay builds the outer transaction. If tagged calls are refused before inclusion, the CLI announces a fallback and shows a new untagged plan for approval. Pending and ambiguous results require reconciliation before any retry. [Celo attribution SDK](https://github.com/celo-org/attribution-tags)
+Direct PinCheck transactions use `withAttribution` to append the code at the end of the outer input. ProxyPin appends ERC-8021 suffixes to the `router.pay` call, or in v1 to the PinCheck and USDC calls inside its payment batch. Inner-call tags appear inside the relay transaction's input but not at its end, and whether the hackathon's indexer credits them is unconfirmed. The relay builds the outer transaction. If tagged calls are refused before inclusion, the CLI announces a fallback and shows a new untagged plan for approval. Pending and ambiguous results require reconciliation before any retry. [Celo attribution SDK](https://github.com/celo-org/attribution-tags)
 
 ## Celo addresses
 
@@ -193,9 +231,9 @@ Verified against Celo mainnet (42220). The network tests cross-check bytecode, t
 
 ## For judges
 
-The owner's EOA acts as the Altana wallet through EIP-7702 delegation. Every action is signed under that wallet's authority. The owner signs admin actions, and the agent signs payments with its session key. The Altana relay submits the outer transaction and pays its gas. ProxyPin pays the relay fee in USDC from the wallet. Relayed gas is excluded from builder contribution. The owner wallet sends and pays for direct PinCheck deployment, `setPin`, `clearPin`, router deployment, router approval and the router demo payout, with the attribution tag at the end of the transaction input.
+The owner's EOA acts as the Altana wallet through EIP-7702 delegation. Every action is signed under that wallet's authority. The owner signs admin actions, and the agent signs payments with its session key. The Altana relay submits the outer transaction and pays its gas. ProxyPin pays the relay fee in USDC from the wallet. Relayed gas is excluded from builder contribution. The owner wallet sends and pays for direct PinCheck deployment, `setPin`, `clearPin`, router deployment, router approval, the owner's direct router payout and a 1 CELO transfer, each with the attribution tag at the end of the transaction input. The relay builds the session grant, the session payout, the identity registration and the revoke, so those cannot carry an outer tag.
 
-Inner-call tags sit inside relayed payment transactions before the end of the outer input, and credit for them is unconfirmed.
+Inner-call tags sit inside relayed payment transactions before the end of the outer input, and credit for them is unconfirmed. The outer-tagged transactions above are the ones `verifyTx` resolves.
 
 ### Named user
 
@@ -205,30 +243,47 @@ Inner-call tags sit inside relayed payment transactions before the end of the ou
 - **Payment:** 2.00 USDC from the agent's session key to `0x150d208025B6785B77c557e31dD8051eA3d91364`, in a batch that ran `PinCheck.check(USDC)` first: [0x330cfae7…9594](https://celoscan.io/tx/0x330cfae7136e3a571b36fe5b4287a6a41885718b418786eaa7cd0ba51bb39594) (confirmed, block 84435070, relay fee 0.00559 USDC).
 
 - [x] Altana wallet on Celo mainnet — [0xe64FAA6682f6adeaC39323B05094CEE843Fe9718](https://celoscan.io/address/0xe64FAA6682f6adeaC39323B05094CEE843Fe9718)
-- [x] Session key with a 3 USDC weekly cap, a contract allowlist for `PinCheck.check` and `USDC.transfer`, and a 72-hour expiry — session key `0xCa44Fb689D6FFE83006dbDA8415529418E3De590`, grant [0x3ddc9bde…0853](https://celoscan.io/tx/0x3ddc9bde15ffc2ad8ccd6af0851182ac266346336e766322d32178e67e580853); first payment under it [0x330cfae7…9594](https://celoscan.io/tx/0x330cfae7136e3a571b36fe5b4287a6a41885718b418786eaa7cd0ba51bb39594)
-- [x] Revoke transaction and the agent being stopped — revoke [0xe984c9cb…3c32](https://celoscan.io/tx/0xe984c9cb2569efae325b1138e15c4b963ca1a8399c1b5ec44240b98a68d43c32); KeyStore `isValidKey = false`; the agent's next 0.01 USDC attempt was refused by the relay before submission ("key hash … is unknown"), recipient balance unchanged
+- [x] Live session that can call only `PinCheckRouter.pay`, with a 3 USDC weekly cap and a 72-hour expiry (to 2026-12-07 07:07 WAT) — session key `0x17D02d17f7D711c576127ae1fCE24D45c8c74586`, grant [0xd002016e…24be](https://celoscan.io/tx/0xd002016e645f4522bd9c1cc39cdb167e01a0b7d1ed1986595c8a5b4d649e24be)
+- [x] Payment through the router with the session key, `PinCheck.check(USDC)` first — [0x58cd8e0d…6eb6](https://celoscan.io/tx/0x58cd8e0d9bab9b425182fdff0c625773c1f16c1b446afa62bba7419522726eb6)
+- [x] Direct `USDC.transfer` by the session key refused by the relay, and a same-week replay refused by the router — see [Enforcement proof](#enforcement-proof)
+- [x] Earlier v1 session revoked, `isValidKey = false`, and the agent's next attempt refused — revoke [0xe984c9cb…3c32](https://celoscan.io/tx/0xe984c9cb2569efae325b1138e15c4b963ca1a8399c1b5ec44240b98a68d43c32)
 - [x] ERC-8004 identity registered from the wallet — agent ID **10235**, registry tx [0x9422c13a…2a9a](https://celoscan.io/tx/0x9422c13a1a14a7fc8e10184d3f677b7ef4255a7713a70dbe657ed17574332a9a), [8004scan](https://8004scan.io/agents/celo/10235)
 
-## Demo placeholders
+## Submission details
 
 - Live URL — pending
 - Demo video — pending
 - PinCheck contract — [0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19](https://celoscan.io/address/0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19), Sourcify **exact match** ([repo.sourcify.dev](https://repo.sourcify.dev/42220/0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19))
 - PinCheckRouter contract — [0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD](https://celoscan.io/address/0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD), Sourcify **exact match** ([repo.sourcify.dev](https://repo.sourcify.dev/42220/0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD))
-- Celo mainnet transaction hashes:
+- ERC-8004 agent ID — 10235
+- KeyStore wallet address for Altana XP — 0xe64FAA6682f6adeaC39323B05094CEE843Fe9718
+
+### Celo mainnet transactions
+
+Direct transactions from the wallet (outer attribution tag verified):
+
   - Deploy PinCheck (attribution `celo_036f1d881df3` verified): [0xf3e8d449…987d](https://celoscan.io/tx/0xf3e8d449d983a2723454b244878541ce741d78b7d9a18f97a88ad34c419a987d)
   - Set USDC pin (attribution verified): [0xffa28d3e…60bf](https://celoscan.io/tx/0xffa28d3e4aa70fcb434395fc630ffdd5674051f311359053fb8afaceef8760bf)
+  - Deliberately mismatched USD₮ demo pin (attribution verified): [0x102ec99c…5cbf](https://celoscan.io/tx/0x102ec99c7c3a223f8e084e24891eab3551903bf50dada99d15c9bf134aae5cbf)
+  - Deploy PinCheckRouter: [0x807a48a7…d3de](https://celoscan.io/tx/0x807a48a7f50571ef22e738321c0fdf3c7a2a2fbc14fa6f67ac275e278791d3de)
+  - Approve PinCheckRouter for 3 USDC: [0xed81bfd5…44de](https://celoscan.io/tx/0xed81bfd5a3dc01e1c7eb0c2053223315e7b7fae594c9336cca1867bec9a344de)
+  - Owner's direct `router.pay`, 0.01 USDC to the owner-controlled address `0xc4084949C8d5Be40d111665f579f6556cD4618cF`, `PinCheck.check(USDC)` then `transferFrom`: [0x459f1ff6…64c1](https://celoscan.io/tx/0x459f1ff65a907f745afcdc4845655666382a328132d03cdba5584c49f35564c1)
+  - Tagged transfer of 1 CELO to the same address: [0xe1496c58…87c0](https://celoscan.io/tx/0xe1496c58d7452b2fcb4de0f8d1feecd7115b023ddc43fbd8b766ffe57b3887c0)
+
+Relay-built transactions (no outer tag possible):
+
   - Session grant with KeyStore registration (relay-built, no attribution marker): [0x3ddc9bde…0853](https://celoscan.io/tx/0x3ddc9bde15ffc2ad8ccd6af0851182ac266346336e766322d32178e67e580853)
   - ERC-8004 registration (relay-built, no attribution marker): [0x9422c13a…2a9a](https://celoscan.io/tx/0x9422c13a1a14a7fc8e10184d3f677b7ef4255a7713a70dbe657ed17574332a9a)
-  - Deliberately mismatched USD₮ demo pin (attribution verified): [0x102ec99c…5cbf](https://celoscan.io/tx/0x102ec99c7c3a223f8e084e24891eab3551903bf50dada99d15c9bf134aae5cbf)
   - Contractor payout, 2.00 USDC to `@porshtohbad` (session-signed relay batch; inner-call attribution marker present, not at end of input): [0x330cfae7…9594](https://celoscan.io/tx/0x330cfae7136e3a571b36fe5b4287a6a41885718b418786eaa7cd0ba51bb39594)
-  - Blocked mismatch attempt (USD₮ pin deliberately wrong, 0.01 USDC): the relay's simulation reverted with `ProxyCodehashMismatch` (selector `0x8c8e763b`) at quote time, so nothing was submitted and no fee was charged. Wallet 3.031393 → 3.031393 USDC, recipient 2 → 2 USDC. Recorded as `REJECTED_BEFORE_SUBMISSION` at 2026-12-03 22:12:29 UTC.
   - Session revoke (relay-built, no attribution marker): [0xe984c9cb…3c32](https://celoscan.io/tx/0xe984c9cb2569efae325b1138e15c4b963ca1a8399c1b5ec44240b98a68d43c32); fee 0.005168 USDC; `isValidKey = false` afterwards
+  - **Session grant, router-only allowlist** (key `0x17D02d17f7D711c576127ae1fCE24D45c8c74586`): [0xd002016e…24be](https://celoscan.io/tx/0xd002016e645f4522bd9c1cc39cdb167e01a0b7d1ed1986595c8a5b4d649e24be)
+  - **Session payout through the router**, 0.005 USDC to `0xc4084949…18cF`: [0x58cd8e0d…6eb6](https://celoscan.io/tx/0x58cd8e0d9bab9b425182fdff0c625773c1f16c1b446afa62bba7419522726eb6)
+
+Refusals recorded before submission (no transaction, no fee):
+
+  - Blocked mismatch attempt (USD₮ pin deliberately wrong, 0.01 USDC): the relay's simulation reverted with `ProxyCodehashMismatch` (selector `0x8c8e763b`) at quote time, so nothing was submitted and no fee was charged. Wallet 3.031393 → 3.031393 USDC, recipient 2 → 2 USDC. Recorded as `REJECTED_BEFORE_SUBMISSION` at 2026-12-03 22:12:29 UTC.
   - Post-revoke attempt (0.01 USDC): refused at quote time, key unknown; recipient unchanged; recorded as `REJECTED_BEFORE_SUBMISSION` at 2026-12-03 22:13:32 UTC
-  - Deploy PinCheckRouter (attribution verified): [0x807a48a7…d3de](https://celoscan.io/tx/0x807a48a7f50571ef22e738321c0fdf3c7a2a2fbc14fa6f67ac275e278791d3de)
-  - Approve PinCheckRouter for 3 USDC (attribution verified): [0xed81bfd5…44de](https://celoscan.io/tx/0xed81bfd5a3dc01e1c7eb0c2053223315e7b7fae594c9336cca1867bec9a344de)
-  - Router demo payout, 0.01 USDC to the team-controlled address `0xc4084949C8d5Be40d111665f579f6556cD4618cF`, `PinCheck.check(USDC)` then `transferFrom` in one transaction (attribution verified): [0x459f1ff6…64c1](https://celoscan.io/tx/0x459f1ff65a907f745afcdc4845655666382a328132d03cdba5584c49f35564c1)
-  - v2 session grant (only `PinCheckRouter.pay` allowlisted) — pending, needs about 10.11 CELO for KeyStore registration
+  - Direct `USDC.transfer` by the router session key, and a same-week router replay: refused, see [Enforcement proof](#enforcement-proof).
 
 ### Attribution tag check (`npm run tags:verify`)
 
@@ -237,19 +292,21 @@ Inner-call tags sit inside relayed payment transactions before the end of the ou
 | Deploy PinCheck `0xf3e8d449…` | `celo_036f1d881df3` | yes | yes |
 | Set USDC pin `0xffa28d3e…` | `celo_036f1d881df3` | yes | yes |
 | Demo USD₮ pin `0x102ec99c…` | `celo_036f1d881df3` | yes | yes |
-| Contractor payout `0x330cfae7…` | none (outer input) | no | yes (inner call) |
-| Session grant `0x3ddc9bde…` | none | no | no |
-| ERC-8004 registration `0x9422c13a…` | none | no | no |
-| Session revoke `0xe984c9cb…` | none | no | no |
 | Deploy PinCheckRouter `0x807a48a7…` | `celo_036f1d881df3` | yes | yes |
 | Approve PinCheckRouter `0xed81bfd5…` | `celo_036f1d881df3` | yes | yes |
-| Router demo payout `0x459f1ff6…` | `celo_036f1d881df3` | yes | yes |
+| Owner `router.pay` `0x459f1ff6…` | `celo_036f1d881df3` | yes | yes |
+| 1 CELO transfer `0xe1496c58…` | `celo_036f1d881df3` | yes | yes |
+| Contractor payout `0x330cfae7…` | none (outer input) | no | yes (inner call) |
+| Session payout through router `0x58cd8e0d…` | none (outer input) | no | yes (inner call) |
+| Session grant, v1 `0x3ddc9bde…` | none | no | no |
+| Session grant, router-only `0xd002016e…` | none | no | no |
+| ERC-8004 registration `0x9422c13a…` | none | no | no |
+| Session revoke `0xe984c9cb…` | none | no | no |
 
-The relay builds the grant, identity and revoke transactions itself, so ProxyPin cannot append the tag to them.
-- ERC-8004 agent ID — 10235
-- KeyStore wallet address for Altana XP — 0xe64FAA6682f6adeaC39323B05094CEE843Fe9718
+The relay builds the grant, session payout, identity and revoke transactions itself, so ProxyPin cannot append the outer tag to them.
 
 ## Next steps
 
-- Fund the wallet with about 10.2 CELO and grant the v2 session that allowlists only `PinCheckRouter.pay`. The router is deployed and approved. The v1 session is revoked.
+- Add the live URL and demo video link above once they exist.
+- The router session expires on 2026-12-07 at 07:07 WAT, before the 10:00 WAT submission deadline. After that `isValidKey` reads false and a new grant needs a new session key and about 9 CELO for KeyStore registration.
 - Add storage-proof verification for EIP-1967 tokens such as USD₮. The core release uses callable getters for its on-chain check. The live block-header hash test provides a starting point for the proof work.

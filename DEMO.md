@@ -91,16 +91,26 @@ Altana SDK 1.1.0 re-prices at execute. ProxyPin checks a fresh quote after appro
 
 10. Remove `PROXYPIN_ALLOW_MAINNET=yes` from `.env`.
 
-The steps above are the recorded v1 demo. The v2 strict mode was added on 4 December 2026 with tagged direct transactions:
+The steps above are the first, v1 recording. The live Celo mainnet session is v2, the strict router. It was run on 4 December 2026 as follows. Every direct transaction carries the `celo_036f1d881df3` tag.
 
 ```sh
 npm run deploy:router:plan
-npm run deploy:router          # PinCheckRouter(PinCheck, USDC)
-# set PINCHECK_ROUTER_ADDRESS=0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD in .env
+npm run deploy:router            # PinCheckRouter(PinCheck, USDC), tagged
+# set PINCHECK_ROUTER_ADDRESS in .env to the printed address
 npm run router:plan
-npm run router:approve         # USDC.approve(router, SESSION_WEEKLY_CAP_USDC)
-npm run session:plan           # quote a grant that allowlists only PinCheckRouter.pay
-npm run session:grant
+npm run router:approve           # USDC.approve(router, SESSION_WEEKLY_CAP_USDC), tagged
+npm run session:plan             # allowlist is only PinCheckRouter.pay
+npm run session:grant            # needs a fresh AGENT_SESSION_PRIVATE_KEY, see below
+npm run pay:run -- router-demo.csv
+npm run enforce:proof -- router-demo.csv
 ```
 
-The router deployment and approval do not change the PinCheck address or the v1 hashes in the README. The v2 grant needs a new KeyStore key registration, which the relay quoted at about 10.11 CELO. It is pending until the wallet holds that much CELO.
+Notes from the run:
+
+- **New session key.** A revoked KeyStore key cannot be registered again ("key already registered"). After a revoke, put a new `AGENT_SESSION_PRIVATE_KEY` in `.env` and update `sessionAddress` in `data/wallet.json` before `session:grant`.
+- **Funding.** The relay quoted about 10.1 CELO for the key registration (most of it is refunded) and under 0.03 USDC in fees. The wallet had about 26.6 CELO and ended at about 17.4 CELO.
+- **Payout list.** The router stores a batch id per payout list and Unix week, so `router.pay` with the same list and amounts reverts with `AlreadySettled` until the next Unix week. Use a different amount for a second demo payout in the same week.
+- **Allowance.** `pay:run` reads the USDC allowance of the router before it submits and stops if it is below the payout.
+- **Proof.** `enforce:proof` only quotes. It shows that a direct `USDC.transfer` and a same-week replay are refused. It cannot spend funds.
+
+The router deployment and approval do not change the PinCheck address or the v1 hashes in the README.

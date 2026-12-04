@@ -1,18 +1,20 @@
 # ProxyPin test results
 
-Local checks were rerun on 4 December 2026 at 06:55 WAT (05:55 UTC) on the `main` tree after `54cafcd`, with the narrowed quote-refusal classifier in this commit. Tooling: Node 24.22.1, Vitest 4.1.0, TypeScript 5.9.3, Foundry 1.10.0 and Solidity 0.8.24 (`shanghai`, optimizer 200 runs). The fork suite runs at block **83,385,240** over `https://forno.celo.org`.
+Local checks were rerun on 4 December 2026 at 07:16 WAT (06:16 UTC) on the `main` tree after `54cafcd`. The tree adds the narrowed quote-refusal classifier, the router allowance fix, and the `enforce:proof` command with their tests. Tooling: Node 24.22.1, Vitest 4.1.0, TypeScript 5.9.3, Foundry 1.10.0 and Solidity 0.8.24 (`shanghai`, optimizer 200 runs). The fork suite runs at block **83,385,240** over `https://forno.celo.org`.
 
 | Check | Passed | Failed | Skipped |
 | --- | ---: | ---: | ---: |
 | Foundry with Celo RPC | 24 (10 PinCheck, 11 PinCheckRouter, 3 fork) | 0 | 0 |
 | Foundry without RPC | 21 | 0 | 1 (fork suite) |
-| Vitest with network tests enabled | 82 (79 local, 3 network) | 0 | 0 |
-| Vitest default | 79 | 0 | 3 network |
+| Vitest with network tests enabled | 86 (83 local, 3 network) | 0 | 0 |
+| Vitest default | 83 | 0 | 3 network |
 | `npm run typecheck` | Pass | — | — |
 | `forge fmt --root contracts --check` | Pass | — | — |
 | Local status HTTP smoke check from the initial run | Pass | — | — |
 
 The November table counted 13 Foundry and 33 Vitest tests. It predated `PinCheckRouter`, the batch ledger, the relay retry tests and the error classifier tests, which were added in PR #2.
+
+The relay tests include a regression test for the router allowance read, which first targeted the router instead of USDC and made the first live `pay:run` fail, and tests for `enforce:proof` (passes only when both probes are refused for the expected reason, and never submits).
 
 ## Commands
 
@@ -40,7 +42,7 @@ The relay tests use mocked quotes, submissions and balances. They cover fresh qu
 
 The fork harness measured **51,621 gas** around `PinCheck.check(USDC)`. The previously observed Forno price was 202,500,000,000 wei per gas. At that price, the check costs an estimated **0.0104532525 CELO**, about **USD 0.000564** at the supplied reference rate of USD 0.054 per CELO. The estimate covers the check call alone.
 
-Measured on Celo mainnet on 4 December 2026 at 202.5 gwei: `PinCheckRouter` deployment used 611,725 gas (0.1239 CELO), `USDC.approve(router)` used 55,991 gas (0.0113 CELO), and a one-recipient `router.pay` including `PinCheck.check(USDC)` used 125,149 gas (0.0253 CELO).
+Measured on Celo mainnet on 4 December 2026 at 202.5 gwei: `PinCheckRouter` deployment used 611,725 gas (0.1239 CELO), `USDC.approve(router)` used 55,991 gas (0.0113 CELO), and a one-recipient `router.pay` including `PinCheck.check(USDC)` used 125,149 gas (0.0253 CELO). The relay-submitted session grant used 621,635 gas and the session `router.pay` used 248,180 gas, both paid by the relay and charged to the wallet in USDC (about 0.0109 and 0.0059 USDC).
 
 ## Read-only web smoke check
 
