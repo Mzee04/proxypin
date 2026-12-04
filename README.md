@@ -15,6 +15,13 @@ Payout CSV -> read slots, getters and code hashes at one Celo block
 
 The live Celo mainnet session allowlists only `PinCheckRouter.pay`, so the session key cannot move USDC without the pin check running in the same transaction. A direct `USDC.transfer` by that key is refused by the relay (see [Enforcement proof](#enforcement-proof)). The earlier v1 design, which allowlisted `PinCheck.check` and `USDC.transfer` separately, is kept below as history.
 
+**Demo video:** [https://youtu.be/4XL05Stgfq0](https://youtu.be/4XL05Stgfq0) (unlisted 1080p walkthrough)
+
+- **PinCheck** — [0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19](https://celoscan.io/address/0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19)
+- **PinCheckRouter** — [0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD](https://celoscan.io/address/0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD)
+- **ERC-8004 agent** — [#10235](https://8004scan.io/agents/celo/10235)
+- **Attribution tag** — `celo_036f1d881df3`
+
 ## Session-key and pin-check flow
 
 Added after README feedback from our first named user, who asked for a diagram of the session-key steps. The diagram shows the v1 flow that the named-user payout used. The v2 router flow is under [Payment enforcement](#payment-enforcement).
@@ -252,7 +259,7 @@ Inner-call tags sit inside relayed payment transactions before the end of the ou
 ## Submission details
 
 - Live URL — pending
-- Demo video — pending
+- Demo video — [https://youtu.be/4XL05Stgfq0](https://youtu.be/4XL05Stgfq0) (unlisted 1080p walkthrough)
 - PinCheck contract — [0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19](https://celoscan.io/address/0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19), Sourcify **exact match** ([repo.sourcify.dev](https://repo.sourcify.dev/42220/0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19))
 - PinCheckRouter contract — [0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD](https://celoscan.io/address/0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD), Sourcify **exact match** ([repo.sourcify.dev](https://repo.sourcify.dev/42220/0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD))
 - ERC-8004 agent ID — 10235
@@ -307,6 +314,6 @@ The relay builds the grant, session payout, identity and revoke transactions its
 
 ## Next steps
 
-- Add the live URL and demo video link above once they exist.
+- Add the live URL above once a public demo URL exists. The walkthrough video is at [https://youtu.be/4XL05Stgfq0](https://youtu.be/4XL05Stgfq0).
 - The router session expires on 2026-12-07 at 07:07 WAT, before the 10:00 WAT submission deadline. After that `isValidKey` reads false and a new grant needs a new session key and about 9 CELO for KeyStore registration.
 - Add storage-proof verification for EIP-1967 tokens such as USD₮. The core release uses callable getters for its on-chain check. The live block-header hash test provides a starting point for the proof work.
