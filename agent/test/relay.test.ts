@@ -3,6 +3,7 @@ import { encodeAbiParameters, encodeEventTopics, zeroAddress } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { grantSession, pay, revokeSession } from '../src/cli/relay.ts';
 import { TOKEN_ABI, USDC } from '../src/config.ts';
+import { routerBatchId, unixWeek } from '../src/ledger.ts';
 import { BASELINE, PINCHECK_ABI } from '../src/pins.ts';
 
 const mocks = vi.hoisted(() => ({
@@ -62,6 +63,10 @@ vi.mock('../src/cli/direct.ts', () => ({
 vi.mock('../src/pins.ts', async importOriginal => ({
   ...await importOriginal<typeof import('../src/pins.ts')>(),
   preflight: mocks.preflight,
+}));
+vi.mock('../src/router.ts', async importOriginal => ({
+  ...await importOriginal<typeof import('../src/router.ts')>(),
+  assertDeployedRouter: async () => undefined,
 }));
 vi.mock('../src/cli/keys.ts', () => ({
   ADMIN_FIELD: 'ALTANA_ADMIN_PRIVATE_KEY',
@@ -495,6 +500,29 @@ it('pauses a payment that reaches submission after emergency revoke starts', asy
 
   expect(mocks.client.execute).not.toHaveBeenCalled();
   expect(mocks.prepareBatch).toHaveBeenCalledOnce();
+});
+
+it('reads the router allowance from the USDC token, not from the router', async () => {
+  const router = '0x5000000000000000000000000000000000000005';
+  values.PINCHECK_ROUTER_ADDRESS = router;
+  mockBalances([HELD, HELD]);
+  const batchId = routerBatchId(42220n, WALLET, USDC, unixWeek(1_699_488_000n), [{ to: RECIPIENT, amount: PAYOUT }]);
+  mocks.rpc.readContract.mockImplementation(async ({ address, functionName }: { address: string; functionName: string }) => {
+    if (functionName === 'preview') return batchId;
+    if (functionName === 'allowance') {
+      if (address !== USDC) throw new Error('allowance read on the wrong contract');
+      return 3n * ONE_USDC;
+    }
+    return ['0x'];
+  });
+  mocks.prepareBatch.mockRejectedValue(new Error('stop after the allowance check'));
+
+  await expect(pay('run', 'test.csv')).rejects.toThrow('stop after the allowance check');
+
+  const allowanceCall = mocks.rpc.readContract.mock.calls.find(([call]) => call.functionName === 'allowance');
+  expect(allowanceCall?.[0]).toMatchObject({ address: USDC, args: [WALLET, router] });
+  expect(mocks.prepareBatch).toHaveBeenCalledOnce();
+  expect(mocks.client.execute).not.toHaveBeenCalled();
 });
 
 it('revokes when the configured router cannot be validated', async () => {

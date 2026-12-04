@@ -170,7 +170,7 @@ export async function pay(mode: 'plan' | 'run' | 'mismatch' | 'revoked', path: s
           args: [wallet.address, payouts.map(({ to, amount }) => ({ to, amount }))],
         }),
         rpc.readContract({
-          address: router, abi: ALLOWANCE_ABI, functionName: 'allowance', args: [wallet.address, router],
+          address: USDC, abi: ALLOWANCE_ABI, functionName: 'allowance', args: [wallet.address, router],
         }),
       ]);
       if (onchain !== batchId) throw new Error('Router batch id does not match the local payout hash. Quote again.');
