@@ -6,7 +6,7 @@ import { json, safeError } from '../report.ts';
 import { status, withRevokeLock, withWriteLock } from '../state.ts';
 import { approveRouter, deploy, deployRouter, routerPlan, setPin } from './direct.ts';
 import { newKeys } from './keys.ts';
-import { grantSession, pay, prepareSession, revokeSession } from './relay.ts';
+import { enforceProof, grantSession, pay, prepareSession, revokeSession } from './relay.ts';
 
 const [command, argument] = process.argv.slice(2);
 
@@ -40,6 +40,7 @@ async function main() {
     case 'pay:run': return withWriteLock(() => pay('run', argument));
     case 'demo:mismatch': return withWriteLock(() => pay('mismatch', argument));
     case 'agent:try-after-revoke': return withWriteLock(() => pay('revoked', argument));
+    case 'enforce:proof': return enforceProof(argument);
     case 'tags:verify': {
       if (!argument || !isHash(argument)) throw new Error('Pass a transaction hash.');
       const rpc = publicClient();

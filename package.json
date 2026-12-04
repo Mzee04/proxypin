@@ -30,6 +30,7 @@
     "router:revoke-allowance": "tsx agent/src/cli/index.ts router:revoke-allowance",
     "build:web": "node scripts/build-web.mjs",
     "agent:try-after-revoke": "tsx agent/src/cli/index.ts agent:try-after-revoke",
+    "enforce:proof": "tsx agent/src/cli/index.ts enforce:proof",
     "tags:verify": "tsx agent/src/cli/index.ts tags:verify",
     "web": "tsx web/server.ts"
   },
