@@ -1,7 +1,7 @@
-import type { CallsQuote, SessionQuote } from '@altananetwork/sdk';
+import { AltanaError, type CallsQuote, type SessionQuote } from '@altananetwork/sdk';
 import { encodeAbiParameters, encodeEventTopics, zeroAddress } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { grantSession, pay, revokeSession } from '../src/cli/relay.ts';
+import { enforceProof, grantSession, pay, revokeSession } from '../src/cli/relay.ts';
 import { TOKEN_ABI, USDC } from '../src/config.ts';
 import { routerBatchId, unixWeek } from '../src/ledger.ts';
 import { BASELINE, PINCHECK_ABI } from '../src/pins.ts';
@@ -523,6 +523,54 @@ it('reads the router allowance from the USDC token, not from the router', async 
   expect(allowanceCall?.[0]).toMatchObject({ address: USDC, args: [WALLET, router] });
   expect(mocks.prepareBatch).toHaveBeenCalledOnce();
   expect(mocks.client.execute).not.toHaveBeenCalled();
+});
+
+describe('enforcement proof', () => {
+  const ROUTER = '0x5000000000000000000000000000000000000005';
+  const SETTLED = new Error('The relay could not price this.', {
+    cause: new Error(`Reason: 0xb196a44a${'ab'.repeat(32)}`),
+  });
+  const refusal = new AltanaError({
+    code: 'call_not_permitted', statement: 'This session key is not allowed to make this call.',
+    action: 'Grant a new session.', relayMessage: 'not permitted',
+  });
+
+  beforeEach(() => {
+    values.PINCHECK_ROUTER_ADDRESS = ROUTER;
+    mocks.savedSession.mockResolvedValue({
+      walletAddress: WALLET, publicKey: '0x04', expiry: Math.floor(Date.now() / 1000) + 3600,
+      permissions: { calls: [{ to: ROUTER, signature: 'pay((address,uint256)[])' }] },
+    });
+  });
+
+  it('passes only when the direct transfer and the replay are both refused, and never submits', async () => {
+    mocks.client.quoteExecute.mockRejectedValueOnce(refusal).mockRejectedValueOnce(SETTLED);
+
+    await enforceProof('test.csv');
+
+    expect(mocks.client.execute).not.toHaveBeenCalled();
+    const [direct, replay] = mocks.client.quoteExecute.mock.calls.map(([options]) => options.calls);
+    expect(direct).toHaveLength(1);
+    expect(direct[0].to).toBe(USDC);
+    expect(replay[0].to).toBe(ROUTER);
+    expect(mocks.recordRun).toHaveBeenCalledWith(mocks.rpc, expect.objectContaining({
+      kind: 'enforce:proof', status: 'REJECTED_BEFORE_SUBMISSION',
+    }));
+  });
+
+  it('fails when the relay would accept the direct transfer', async () => {
+    mocks.client.quoteExecute.mockResolvedValueOnce(quote()).mockRejectedValueOnce(SETTLED);
+
+    await expect(enforceProof('test.csv')).rejects.toThrow('A probe was not refused');
+
+    expect(mocks.recordRun).toHaveBeenCalledWith(mocks.rpc, expect.objectContaining({ status: 'NOT_REFUSED' }));
+  });
+
+  it('does not accept an unrelated failure as proof', async () => {
+    mocks.client.quoteExecute.mockRejectedValueOnce(new Error('socket hang up')).mockRejectedValueOnce(SETTLED);
+
+    await expect(enforceProof('test.csv')).rejects.toThrow('A probe was not refused');
+  });
 });
 
 it('revokes when the configured router cannot be validated', async () => {

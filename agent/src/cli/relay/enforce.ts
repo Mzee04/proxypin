@@ -10,6 +10,8 @@ import { buildRouterPay } from '../../router.ts';
 import { SESSION_FIELD } from '../keys.ts';
 import { loadSigner, relayContext } from './context.ts';
 
+const ALREADY_SETTLED = '0xb196a44a';
+
 /// Router-mode enforcement proof. Quotes calls with the live session key and never submits them.
 /// 1. A direct `USDC.transfer` is outside the session allowlist and must be refused.
 /// 2. Replaying a payout list that already settled this Unix week must be refused by the router.
@@ -32,7 +34,7 @@ export async function enforceProof(path: string) {
   }, {
     name: 'router.pay replay of a payout list that already settled this Unix week',
     calls: buildRouterPay(router, payouts),
-    accepted: reason => /AlreadySettled|0xb196a44a/i.test(reason),
+    accepted: reason => reason.includes(ALREADY_SETTLED),
   }];
 
   const results: { probe: string; refused: boolean; reason: string }[] = [];
@@ -42,9 +44,11 @@ export async function enforceProof(path: string) {
     try {
       await client.quoteExecute({ chainId, session, calls: probe.calls, feeToken: USDC });
     } catch (error) {
-      reason = pinErrorName(error) ? `PinCheck error ${pinErrorName(error)}` : safeError(error);
       const raw = error instanceof Error ? `${error.message} ${String((error as { cause?: unknown }).cause ?? '')}` : '';
-      refused = probe.accepted(`${reason} ${raw}`.replace(/(0x[\da-f]{8})[\da-f]{56,}/gi, '$1'), error);
+      const text = raw.replace(/(0x[\da-f]{8})[\da-f]{56,}/gi, '$1');
+      reason = pinErrorName(error) ? `PinCheck error ${pinErrorName(error)}`
+        : text.includes(ALREADY_SETTLED) ? `PinCheckRouter reverted with AlreadySettled (${ALREADY_SETTLED})` : safeError(error);
+      refused = probe.accepted(`${reason} ${text}`, error);
     }
     results.push({ probe: probe.name, refused, reason: reason.slice(0, 300) });
   }
