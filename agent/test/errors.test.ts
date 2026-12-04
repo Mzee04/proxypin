@@ -29,12 +29,18 @@ describe('relay error classification', () => {
     expect(refusalStatus({ cause: { status: '404' } })).toBe(404);
   });
 
-  it('keeps the message fallback for simulator and unknown-key refusals', () => {
-    expect(expectedQuoteRejection(new Error('Simulation reverted'))).toBe(true);
+  it('keeps the message fallback for key, permission and pin refusals only', () => {
     expect(expectedQuoteRejection(new Error('key hash 0xabc is unknown'))).toBe(true);
+    expect(expectedQuoteRejection(new Error('Key hash [redacted] is unknown. Try again; the debug log has the whole failure.'))).toBe(true);
+    expect(expectedQuoteRejection({ reason: 'PinCheck reverted with ProxyCodehashMismatch. Try again.' })).toBe(true);
+    expect(expectedQuoteRejection({ message: 'An error occurred while executing calls.', cause: { data: '0x8c8e763b' } })).toBe(true);
     expect(expectedQuoteRejection(altana('session_expired', 'The key is no longer current.'))).toBe(true);
     expect(expectedQuoteRejection({ relayMessage: 'not permitted for this session' })).toBe(true);
     expect(expectedQuoteRejection(new Error('socket hang up'))).toBe(false);
+    expect(expectedQuoteRejection(new Error('Simulation reverted'))).toBe(false);
+    expect(expectedQuoteRejection(new Error('execution reverted: ERC20: transfer amount exceeds balance'))).toBe(false);
+    expect(expectedQuoteRejection({ relayMessage: 'Simulation failed: out of gas' })).toBe(false);
+    expect(expectedQuoteRejection(new Error('caller is not authorized to upgrade'))).toBe(false);
     expect(expectedQuoteRejection(altana('relay_unreachable', 'The network dropped the request.'))).toBe(false);
   });
 });

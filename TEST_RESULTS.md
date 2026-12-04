@@ -1,15 +1,18 @@
 # ProxyPin test results
 
-Local checks were rerun on 22 November 2026 with Node 24.12.0, Vitest 4.1.0, Foundry 1.10.0 and Solidity 0.8.24. The compiler used for these runs was installed inside this checkout at `.tools/solc-v0.8.24`. Fork and network results below are from the 21 November run at `66128a2`.
+Local checks were rerun on 4 December 2026 at 06:55 WAT (05:55 UTC) on the `main` tree after `54cafcd`, with the narrowed quote-refusal classifier in this commit. Tooling: Node 24.22.1, Vitest 4.1.0, TypeScript 5.9.3, Foundry 1.10.0 and Solidity 0.8.24 (`shanghai`, optimizer 200 runs). The fork suite runs at block **83,385,240** over `https://forno.celo.org`.
 
 | Check | Passed | Failed | Skipped |
 | --- | ---: | ---: | ---: |
-| Foundry with Celo RPC at `66128a2` | 13 (10 unit, 3 fork) | 0 | 0 |
-| Foundry unit tests | 10 | 0 | 0 |
-| Vitest with network tests enabled at `66128a2` | 33 (30 local, 3 network) | 0 | 0 |
-| Vitest default | 33 | 0 | 3 network |
-| TypeScript type check and Foundry formatting | Pass | — | — |
+| Foundry with Celo RPC | 24 (10 PinCheck, 11 PinCheckRouter, 3 fork) | 0 | 0 |
+| Foundry without RPC | 21 | 0 | 1 (fork suite) |
+| Vitest with network tests enabled | 82 (79 local, 3 network) | 0 | 0 |
+| Vitest default | 79 | 0 | 3 network |
+| `npm run typecheck` | Pass | — | — |
+| `forge fmt --root contracts --check` | Pass | — | — |
 | Local status HTTP smoke check from the initial run | Pass | — | — |
+
+The November table counted 13 Foundry and 33 Vitest tests. It predated `PinCheckRouter`, the batch ledger, the relay retry tests and the error classifier tests, which were added in PR #2.
 
 ## Commands
 
@@ -18,8 +21,8 @@ npm run typecheck
 npm test
 forge fmt --root contracts --check
 
-CELO_RPC_URL= FOUNDRY_CACHE_PATH="$PWD/contracts/cache" forge test --root contracts \
-  --offline --use "$PWD/.tools/solc-v0.8.24" --match-contract '^PinCheckTest$'
+CELO_RPC_URL= forge test --root contracts
+CELO_RPC_URL=https://forno.celo.org forge test --root contracts
 
 CELO_RPC_URL=https://forno.celo.org FOUNDRY_CACHE_PATH="$PWD/contracts/cache" \
   sandbox-exec -p "(version 1)(allow default)(deny file-write* (require-not (subpath \"$PWD\")))" \
@@ -31,11 +34,13 @@ PROXYPIN_NETWORK_TESTS=yes CELO_RPC_URL=https://forno.celo.org npm_config_cache=
 
 The macOS wrapper restricts Forge file writes to the checkout. The RPC-enabled suite runs the fork at block **83,385,240**. It verifies the USDC public getters from a non-admin caller, compares them with the ZeppelinOS slots, and checks the expected code hashes. The suffixes work on both the first check and the USDC transfer. A modified implementation slot causes the check and batch to revert, and the balances stay unchanged. The network suite also reproduces the block header hash at block 83,385,086.
 
-The 20 relay tests use mocked quotes, submissions and balances. They cover fresh quotes after approval, fee observations after confirmed payments, admin quote limits and balance warnings, and recipient-balance evidence for reverted and refused demo attempts. The emergency revoke tests verify that an above-cap quote requires both confirmations and preserves the balance audit. Quotes at or below the cap require one confirmation. These tests exercised no live relay operations.
+The relay tests use mocked quotes, submissions and balances. They cover fresh quotes after approval, fee observations after confirmed payments, admin quote limits and balance warnings, and recipient-balance evidence for reverted and refused demo attempts. The emergency revoke tests verify that an above-cap quote requires both confirmations and preserves the balance audit. Quotes at or below the cap require one confirmation. Demo refusals are recorded as blocked only for a PinCheck error, an Altana permission or expiry code, or an unknown or invalid session key. A bare simulation revert, an empty balance or an RPC fault is raised instead of being recorded as blocked evidence. These tests exercised no live relay operations.
 
 ## Gas
 
 The fork harness measured **51,621 gas** around `PinCheck.check(USDC)`. The previously observed Forno price was 202,500,000,000 wei per gas. At that price, the check costs an estimated **0.0104532525 CELO**, about **USD 0.000564** at the supplied reference rate of USD 0.054 per CELO. The estimate covers the check call alone.
+
+Measured on Celo mainnet on 4 December 2026 at 202.5 gwei: `PinCheckRouter` deployment used 611,725 gas (0.1239 CELO), `USDC.approve(router)` used 55,991 gas (0.0113 CELO), and a one-recipient `router.pay` including `PinCheck.check(USDC)` used 125,149 gas (0.0253 CELO).
 
 ## Read-only web smoke check
 
@@ -43,7 +48,7 @@ Started `node --import tsx web/server.ts` with the Forno RPC. The root, styleshe
 
 ## Owner-run verification
 
-- The live relay flows, deployment, pin writes, payout, mismatch, revocation and ERC-8004 registration were later completed by the owner. The transaction hashes, the ERC-8004 agent id, the Sourcify match, and the named-user payout are recorded in the README. This file's November counts describe the local suites from that date.
+- The live relay flows, deployment, pin writes, payout, mismatch, revocation and ERC-8004 registration were later completed by the owner. The transaction hashes, the ERC-8004 agent id, the Sourcify match, and the named-user payout are recorded in the README. The router deployment, approval and router payout on 4 December 2026 are also recorded in the README with their Celoscan links and attribution checks.
 - Inner-call tags appear inside the relay transaction's input but not at its end, and whether the hackathon's indexer credits them is unconfirmed. The fork verified suffixed calls. Local tests checked both marker positions and `verifyTx` behavior with fixture input.
 - The chain guard has unit coverage for both chain IDs. The mainnet payment configuration was exercised only with read-only calls. Celo Sepolia execution is outside the demo.
 - On-chain storage-proof verification is a stretch item. The network suite verifies header encoding only.

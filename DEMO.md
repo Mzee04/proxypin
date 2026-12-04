@@ -91,4 +91,16 @@ Altana SDK 1.1.0 re-prices at execute. ProxyPin checks a fresh quote after appro
 
 10. Remove `PROXYPIN_ALLOW_MAINNET=yes` from `.env`.
 
-The steps above are the recorded v1 demo. `PinCheckRouter` is a separate strict mode in this repository. Leave `PINCHECK_ROUTER_ADDRESS` empty for the recorded session. Deploying or approving a router would be a new transaction and does not change the PinCheck address or the hashes already listed in the README.
+The steps above are the recorded v1 demo. The v2 strict mode was added on 4 December 2026 with tagged direct transactions:
+
+```sh
+npm run deploy:router:plan
+npm run deploy:router          # PinCheckRouter(PinCheck, USDC)
+# set PINCHECK_ROUTER_ADDRESS=0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD in .env
+npm run router:plan
+npm run router:approve         # USDC.approve(router, SESSION_WEEKLY_CAP_USDC)
+npm run session:plan           # quote a grant that allowlists only PinCheckRouter.pay
+npm run session:grant
+```
+
+The router deployment and approval do not change the PinCheck address or the v1 hashes in the README. The v2 grant needs a new KeyStore key registration, which the relay quoted at about 10.11 CELO. It is pending until the wallet holds that much CELO.

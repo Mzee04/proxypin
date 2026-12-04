@@ -14,8 +14,10 @@ const PIN_NAMES = new Set(Object.values(PIN_ERRORS));
 const PERMISSION_CODES = new Set<AltanaErrorCode>(['call_not_permitted', 'spend_limit_exceeded']);
 const QUOTE_CODES = new Set<AltanaErrorCode>(['call_not_permitted', 'spend_limit_exceeded', 'session_expired']);
 
-/// Same phrases the relay and the local simulator use when a quote never becomes a transaction.
-const QUOTE_REJECTION = /revert|simulation|keynot|keydoesnotexist|invalid key|key hash .* is unknown|not authori[sz]ed|not found in the account|not permitted/i;
+/// Key and permission phrases the relay uses when a quote never becomes a transaction.
+/// A bare revert or simulation failure is not listed: it can be an empty balance, gas or an RPC fault.
+/// Reverts count only when they carry a PinCheck error, which `pinErrorName` reads first.
+const QUOTE_REJECTION = /\bkeynot(?:found|valid|registered)\b|\bkeydoesnotexist\b|\binvalid (?:session )?key\b|\bkey hash \S+ is unknown\b|\bnot found in the account\b|\bnot permitted for this session\b/i;
 
 type ErrorNode = {
   name?: unknown;

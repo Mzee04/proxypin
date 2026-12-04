@@ -410,7 +410,7 @@ describe('demo balance evidence', () => {
 
   it('records a refusal of the fresh quote without attributing a wallet change to relay fees', async () => {
     mockBalances([HELD, HELD, HELD - 1n], [1n, 1n, 1n]);
-    mocks.client.quoteExecute.mockResolvedValueOnce(quote()).mockRejectedValueOnce(new Error('Simulation reverted'));
+    mocks.client.quoteExecute.mockResolvedValueOnce(quote()).mockRejectedValueOnce(new Error('PinCheck reverted with ProxyCodehashMismatch.'));
 
     await expect(pay('mismatch', 'test.csv')).resolves.toBeUndefined();
 
@@ -420,6 +420,16 @@ describe('demo balance evidence', () => {
       detail: expect.objectContaining({ recipientUnchanged: true, phase: 'fresh-quote', walletAfter: '4.999999' }),
     }));
     expect(mocks.recordRun.mock.calls[0][1].detail).not.toHaveProperty('chargedUSDC');
+  });
+
+  it('does not record a bare simulation revert on the fresh quote as blocked evidence', async () => {
+    mockBalances([HELD, HELD, HELD], [1n, 1n, 1n]);
+    mocks.client.quoteExecute.mockResolvedValueOnce(quote()).mockRejectedValueOnce(new Error('Simulation reverted'));
+
+    await expect(pay('mismatch', 'test.csv')).rejects.toThrow('Simulation reverted');
+
+    expect(mocks.client.execute).not.toHaveBeenCalled();
+    expect(mocks.recordRun).not.toHaveBeenCalledWith(mocks.rpc, expect.objectContaining({ status: 'REJECTED_BEFORE_SUBMISSION' }));
   });
 });
 
