@@ -8,6 +8,7 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "verify": "tsx agent/src/cli/verify.ts",
     "keys:new": "tsx agent/src/cli/index.ts keys:new",
     "status": "tsx agent/src/cli/index.ts status",
     "pins:show": "tsx agent/src/cli/index.ts pins:show",

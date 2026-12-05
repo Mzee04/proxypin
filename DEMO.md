@@ -1,5 +1,26 @@
 # Mainnet demo
 
+## Verify without keys (judges start here)
+
+You do not need any funded key, `.env` or secret to check the mainnet claims. From a fresh clone:
+
+```sh
+npm ci
+npm run verify
+```
+
+`npm run verify` only reads public Celo mainnet state (`https://forno.celo.org`, falling back to `https://rpc.ankr.com/celo` and `https://celo.drpc.org`; `--rpc <url>` or `CELO_RPC_URL` is tried first). It prints PASS or FAIL for each check and exits 1 on any failure. It checks:
+
+- the pin the router reads (`router.checker()`, `router.token()`, `PinCheck.pins(USDC)` against the live USDC implementation, admin and code hashes, and a simulated `PinCheck.check(USDC)`);
+- the live v3 session key `0xA04fc4A6F0267EfDF0b66cCf1d72d9957fBe04a4` (Altana SDK `getKeys` and KeyStore `getKeys` / `getPublicKey` / `isValidKey`, expiry 2026-12-18 18:56 WAT, on-chain allowlist `PinCheckRouter.pay` only for ProxyPin, 3 USDC per week spend limit), and that the superseded v1 and v2 keys are revoked;
+- every transaction hash in the README, this file and the static page: receipt status, sender, the claimed event (for payouts, `PinChecked` before the USDC transfer to the claimed payee), and the `celo_` attribution suffix;
+- the replay refusal: `router.settled(batchId)` for every router payout, and an archive `eth_call` replay of the v3 session payout that reverts with `AlreadySettled`;
+- ERC-8004 identity #10235 owned by the wallet.
+
+`npm run verify -- --json docs/verify-report.json` refreshes the report that the static page in `docs/` displays. Who enforces what: the Altana session (SDK, relay and the account's on-chain key permissions) enforces the call allowlist and the weekly cap; `PinCheckRouter` enforces the pin and one-time settlement.
+
+## Owner-run sequence (needs keys)
+
 Run these steps in the repository as the wallet owner. The signing commands show a plan and require `PROXYPIN_ALLOW_MAINNET=yes` and an interactive `42220`. Use the Celo mainnet address printed by the key command throughout.
 
 Altana SDK 1.1.0 re-prices at execute. ProxyPin checks a fresh quote after approval, and the SDK sets the signed maximum from its own pricing. The weekly cap is the on-chain bound for session payments and their USDC fees. Admin-signed grant and revoke fees are bounded only by the wallet balance, so fund the wallet with demo amounts only.

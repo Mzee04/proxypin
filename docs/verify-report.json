@@ -1,0 +1,759 @@
+{
+  "checkedAt": "2026-12-05T06:23:48.000Z",
+  "liveSessionKey": "0xA04fc4A6F0267EfDF0b66cCf1d72d9957fBe04a4",
+  "checks": [
+    {
+      "group": "Network",
+      "name": "chain id is Celo mainnet",
+      "pass": true,
+      "detail": "42220"
+    },
+    {
+      "group": "Pin read from the router",
+      "name": "router.checker() is PinCheck",
+      "pass": true,
+      "detail": "0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19",
+      "link": "https://celoscan.io/address/0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD#readContract"
+    },
+    {
+      "group": "Pin read from the router",
+      "name": "router.token() is native USDC",
+      "pass": true,
+      "detail": "0xcebA9300f2b948710d2653dD7B07f33A8B32118C",
+      "link": "https://celoscan.io/address/0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD#readContract"
+    },
+    {
+      "group": "Pin read from the router",
+      "name": "PinCheck.pins(USDC) is active",
+      "pass": true,
+      "detail": "impl 0xdA06D4e3F59fE2C8ff3077A9D50D5BE5E231BEcD, admin 0x2973D27f9873babb7f2c48716234b901D4E7b494",
+      "link": "https://celoscan.io/address/0xc7612f9452ED579fBA57eD00Aefd315Ac5741B19#readContract"
+    },
+    {
+      "group": "Pin read from the router",
+      "name": "pinned implementation = live USDC implementation()",
+      "pass": true,
+      "detail": "0xdA06D4e3F59fE2C8ff3077A9D50D5BE5E231BEcD"
+    },
+    {
+      "group": "Pin read from the router",
+      "name": "pinned admin = live USDC admin()",
+      "pass": true,
+      "detail": "0x2973D27f9873babb7f2c48716234b901D4E7b494"
+    },
+    {
+      "group": "Pin read from the router",
+      "name": "pinned proxy code hash = live",
+      "pass": true,
+      "detail": "0x14254a76b7b2554180021c6390e814e73dee647ae91b7198da08de5145214493"
+    },
+    {
+      "group": "Pin read from the router",
+      "name": "pinned implementation code hash = live",
+      "pass": true,
+      "detail": "0x890d68bf730a782527f375e398501e45fb397df58571497d2c11678c24e1d903"
+    },
+    {
+      "group": "Pin read from the router",
+      "name": "PinCheck.check(USDC) simulated now: passes",
+      "pass": true,
+      "detail": "no revert"
+    },
+    {
+      "group": "Session key (Altana SDK + KeyStore reads)",
+      "name": "KeyStore holds 0xA04fc4A6F0267EfDF0b66cCf1d72d9957fBe04a4 for the wallet",
+      "pass": true,
+      "detail": "keyId 0x4a5c0c21…0283 → 0xA04fc4A6F0267EfDF0b66cCf1d72d9957fBe04a4",
+      "link": "https://celoscan.io/address/0x83b30935f36d6ccf9B1ec3b5E47F2866b97cd27c#readContract"
+    },
+    {
+      "group": "Session key (Altana SDK + KeyStore reads)",
+      "name": "KeyStore.isValidKey(wallet, keyId) = true",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "group": "Session key (Altana SDK + KeyStore reads)",
+      "name": "Altana account getKeys(): session key present, not super-admin",
+      "pass": true,
+      "detail": "keyHash 0xbdbea00b…9c41, keyType 2"
+    },
+    {
+      "group": "Session key (Altana SDK + KeyStore reads)",
+      "name": "session expiry matches the grant and is in the future",
+      "pass": true,
+      "detail": "2026-12-18T17:56:53.000Z (13.5 days left)"
+    },
+    {
+      "group": "Session key (Altana SDK + KeyStore reads)",
+      "name": "allowlist: PinCheckRouter.pay allowed, no direct USDC call",
+      "pass": true,
+      "detail": "rules: router:0x3526f65b, Orchestrator:0x32323232 (ProxyPin requested only router.pay; the Orchestrator entry was added by the Altana grant)"
+    },
+    {
+      "group": "Session key (Altana SDK + KeyStore reads)",
+      "name": "weekly cap: 3 USDC per Altana week (period 3)",
+      "pass": true,
+      "detail": "limit 3 USDC, spent this week 0.012893 USDC"
+    },
+    {
+      "group": "Session key (Altana SDK + KeyStore reads)",
+      "name": "superseded 0x17D02d17f7D711c576127ae1fCE24D45c8c74586 is revoked (isValidKey = false)",
+      "pass": true,
+      "detail": "v2 router session (superseded, revoked), revoke 0x43c34398…5d73",
+      "link": "https://celoscan.io/tx/0x43c3439851a9cd08e9f09e9e0ff839784d4286b6b5fab62f3d1efc0d11cf5d73"
+    },
+    {
+      "group": "Session key (Altana SDK + KeyStore reads)",
+      "name": "superseded 0xCa44Fb689D6FFE83006dbDA8415529418E3De590 is revoked (isValidKey = false)",
+      "pass": true,
+      "detail": "v1 check+transfer session (superseded, revoked), revoke 0xe984c9cb…3c32",
+      "link": "https://celoscan.io/tx/0xe984c9cb2569efae325b1138e15c4b963ca1a8399c1b5ec44240b98a68d43c32"
+    },
+    {
+      "group": "Replay refused by PinCheckRouter (one-time settlement)",
+      "name": "router.settled(batch of 0x459f1ff6…64c1) = true",
+      "pass": true,
+      "detail": "0x65fb9df5…733f",
+      "link": "https://celoscan.io/tx/0x459f1ff65a907f745afcdc4845655666382a328132d03cdba5584c49f35564c1"
+    },
+    {
+      "group": "Replay refused by PinCheckRouter (one-time settlement)",
+      "name": "router.settled(batch of 0x58cd8e0d…6eb6) = true",
+      "pass": true,
+      "detail": "0x281c6fae…63e7",
+      "link": "https://celoscan.io/tx/0x58cd8e0d9bab9b425182fdff0c625773c1f16c1b446afa62bba7419522726eb6"
+    },
+    {
+      "group": "Replay refused by PinCheckRouter (one-time settlement)",
+      "name": "router.settled(batch of 0xee8d4ad4…418e) = true",
+      "pass": true,
+      "detail": "0x0a62f66d…27a2",
+      "link": "https://celoscan.io/tx/0xee8d4ad4e2589eb2d5eefffd2249734ad3a12e0cce910676fb46c3032fa9418e"
+    },
+    {
+      "group": "Replay refused by PinCheckRouter (one-time settlement)",
+      "name": "router.settled(batch of 0x5cdb35e6…0cfd) = true",
+      "pass": true,
+      "detail": "0xeab545f0…5f1c",
+      "link": "https://celoscan.io/tx/0x5cdb35e652968f301155bfefdd4ca5173e229e0fd6d25d200a91b3faf69d0cfd"
+    },
+    {
+      "group": "Replay refused by PinCheckRouter (one-time settlement)",
+      "name": "replaying the v3 session payout list at block 84506323 reverts AlreadySettled",
+      "pass": true,
+      "detail": "AlreadySettled (0xb196a44a), eth_call from the wallet",
+      "link": "https://celoscan.io/tx/0x5cdb35e652968f301155bfefdd4ca5173e229e0fd6d25d200a91b3faf69d0cfd"
+    },
+    {
+      "group": "ERC-8004 identity",
+      "name": "Identity Registry ownerOf(10235) is the wallet",
+      "pass": true,
+      "detail": "0xe64FAA6682f6adeaC39323B05094CEE843Fe9718",
+      "link": "https://8004scan.io/agents/celo/10235"
+    },
+    {
+      "group": "Deploy PinCheck 0xf3e8d449…987d",
+      "name": "receipt status",
+      "pass": true,
+      "detail": "success, block 84429609",
+      "link": "https://celoscan.io/tx/0xf3e8d449d983a2723454b244878541ce741d78b7d9a18f97a88ad34c419a987d"
+    },
+    {
+      "group": "Deploy PinCheck 0xf3e8d449…987d",
+      "name": "sent by the Altana wallet",
+      "pass": true,
+      "detail": "from 0xe64faa6682f6adeac39323b05094cee843fe9718",
+      "link": "https://celoscan.io/tx/0xf3e8d449d983a2723454b244878541ce741d78b7d9a18f97a88ad34c419a987d"
+    },
+    {
+      "group": "Deploy PinCheck 0xf3e8d449…987d",
+      "name": "celo_ attribution suffix (end of input)",
+      "pass": true,
+      "detail": "celo_036f1d881df3@end",
+      "link": "https://celoscan.io/tx/0xf3e8d449d983a2723454b244878541ce741d78b7d9a18f97a88ad34c419a987d"
+    },
+    {
+      "group": "Deploy PinCheck 0xf3e8d449…987d",
+      "name": "contract created at the claimed address",
+      "pass": true,
+      "detail": "created 0xc7612f9452ed579fba57ed00aefd315ac5741b19",
+      "link": "https://celoscan.io/tx/0xf3e8d449d983a2723454b244878541ce741d78b7d9a18f97a88ad34c419a987d"
+    },
+    {
+      "group": "Set USDC pin 0xffa28d3e…60bf",
+      "name": "receipt status",
+      "pass": true,
+      "detail": "success, block 84429637",
+      "link": "https://celoscan.io/tx/0xffa28d3e4aa70fcb434395fc630ffdd5674051f311359053fb8afaceef8760bf"
+    },
+    {
+      "group": "Set USDC pin 0xffa28d3e…60bf",
+      "name": "sent by the Altana wallet",
+      "pass": true,
+      "detail": "from 0xe64faa6682f6adeac39323b05094cee843fe9718",
+      "link": "https://celoscan.io/tx/0xffa28d3e4aa70fcb434395fc630ffdd5674051f311359053fb8afaceef8760bf"
+    },
+    {
+      "group": "Set USDC pin 0xffa28d3e…60bf",
+      "name": "celo_ attribution suffix (end of input)",
+      "pass": true,
+      "detail": "celo_036f1d881df3@end",
+      "link": "https://celoscan.io/tx/0xffa28d3e4aa70fcb434395fc630ffdd5674051f311359053fb8afaceef8760bf"
+    },
+    {
+      "group": "Set USDC pin 0xffa28d3e…60bf",
+      "name": "PinCheck.PinSet for 0xcebA9300f2b948710d2653dD7B07f33A8B32118C",
+      "pass": true,
+      "detail": "PinSet emitted by PinCheck",
+      "link": "https://celoscan.io/tx/0xffa28d3e4aa70fcb434395fc630ffdd5674051f311359053fb8afaceef8760bf"
+    },
+    {
+      "group": "Deliberately mismatched USD₮ demo pin 0x102ec99c…5cbf",
+      "name": "receipt status",
+      "pass": true,
+      "detail": "success, block 84429855",
+      "link": "https://celoscan.io/tx/0x102ec99c7c3a223f8e084e24891eab3551903bf50dada99d15c9bf134aae5cbf"
+    },
+    {
+      "group": "Deliberately mismatched USD₮ demo pin 0x102ec99c…5cbf",
+      "name": "sent by the Altana wallet",
+      "pass": true,
+      "detail": "from 0xe64faa6682f6adeac39323b05094cee843fe9718",
+      "link": "https://celoscan.io/tx/0x102ec99c7c3a223f8e084e24891eab3551903bf50dada99d15c9bf134aae5cbf"
+    },
+    {
+      "group": "Deliberately mismatched USD₮ demo pin 0x102ec99c…5cbf",
+      "name": "celo_ attribution suffix (end of input)",
+      "pass": true,
+      "detail": "celo_036f1d881df3@end",
+      "link": "https://celoscan.io/tx/0x102ec99c7c3a223f8e084e24891eab3551903bf50dada99d15c9bf134aae5cbf"
+    },
+    {
+      "group": "Deliberately mismatched USD₮ demo pin 0x102ec99c…5cbf",
+      "name": "PinCheck.PinSet for 0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e",
+      "pass": true,
+      "detail": "PinSet emitted by PinCheck",
+      "link": "https://celoscan.io/tx/0x102ec99c7c3a223f8e084e24891eab3551903bf50dada99d15c9bf134aae5cbf"
+    },
+    {
+      "group": "v1 session grant (superseded) 0x3ddc9bde…0853",
+      "name": "receipt status",
+      "pass": true,
+      "detail": "success, block 84429742",
+      "link": "https://celoscan.io/tx/0x3ddc9bde15ffc2ad8ccd6af0851182ac266346336e766322d32178e67e580853"
+    },
+    {
+      "group": "v1 session grant (superseded) 0x3ddc9bde…0853",
+      "name": "relayed through the Altana Orchestrator",
+      "pass": true,
+      "detail": "to 0xaf140d0416a994aebb3fa6212b16ce6700f09751",
+      "link": "https://celoscan.io/tx/0x3ddc9bde15ffc2ad8ccd6af0851182ac266346336e766322d32178e67e580853"
+    },
+    {
+      "group": "v1 session grant (superseded) 0x3ddc9bde…0853",
+      "name": "attribution",
+      "pass": true,
+      "detail": "none expected (relay-built outer transaction)",
+      "link": "https://celoscan.io/tx/0x3ddc9bde15ffc2ad8ccd6af0851182ac266346336e766322d32178e67e580853"
+    },
+    {
+      "group": "v1 session grant (superseded) 0x3ddc9bde…0853",
+      "name": "KeyStore.KeyRegistered for session key 0xCa44Fb689D6FFE83006dbDA8415529418E3De590",
+      "pass": true,
+      "detail": "keyId 0x9ca0b802…9209 → public key in calldata derives 0xCa44Fb689D6FFE83006dbDA8415529418E3De590, expiry 1796589681",
+      "link": "https://celoscan.io/tx/0x3ddc9bde15ffc2ad8ccd6af0851182ac266346336e766322d32178e67e580853"
+    },
+    {
+      "group": "ERC-8004 identity registration 0x9422c13a…2a9a",
+      "name": "receipt status",
+      "pass": true,
+      "detail": "success, block 84429765",
+      "link": "https://celoscan.io/tx/0x9422c13a1a14a7fc8e10184d3f677b7ef4255a7713a70dbe657ed17574332a9a"
+    },
+    {
+      "group": "ERC-8004 identity registration 0x9422c13a…2a9a",
+      "name": "relayed through the Altana Orchestrator",
+      "pass": true,
+      "detail": "to 0xaf140d0416a994aebb3fa6212b16ce6700f09751",
+      "link": "https://celoscan.io/tx/0x9422c13a1a14a7fc8e10184d3f677b7ef4255a7713a70dbe657ed17574332a9a"
+    },
+    {
+      "group": "ERC-8004 identity registration 0x9422c13a…2a9a",
+      "name": "attribution",
+      "pass": true,
+      "detail": "none expected (relay-built outer transaction)",
+      "link": "https://celoscan.io/tx/0x9422c13a1a14a7fc8e10184d3f677b7ef4255a7713a70dbe657ed17574332a9a"
+    },
+    {
+      "group": "ERC-8004 identity registration 0x9422c13a…2a9a",
+      "name": "ERC-8004 identity #10235 minted to the wallet",
+      "pass": true,
+      "detail": "Identity Registry Transfer(0 → wallet)",
+      "link": "https://celoscan.io/tx/0x9422c13a1a14a7fc8e10184d3f677b7ef4255a7713a70dbe657ed17574332a9a"
+    },
+    {
+      "group": "Named-user payout, 2.00 USDC to @porshtohbad 0x330cfae7…9594",
+      "name": "receipt status",
+      "pass": true,
+      "detail": "success, block 84435070",
+      "link": "https://celoscan.io/tx/0x330cfae7136e3a571b36fe5b4287a6a41885718b418786eaa7cd0ba51bb39594"
+    },
+    {
+      "group": "Named-user payout, 2.00 USDC to @porshtohbad 0x330cfae7…9594",
+      "name": "relayed through the Altana Orchestrator",
+      "pass": true,
+      "detail": "to 0xaf140d0416a994aebb3fa6212b16ce6700f09751",
+      "link": "https://celoscan.io/tx/0x330cfae7136e3a571b36fe5b4287a6a41885718b418786eaa7cd0ba51bb39594"
+    },
+    {
+      "group": "Named-user payout, 2.00 USDC to @porshtohbad 0x330cfae7…9594",
+      "name": "celo_ attribution suffix (inner router/batch call)",
+      "pass": true,
+      "detail": "celo_036f1d881df3@inner, celo_036f1d881df3@inner",
+      "link": "https://celoscan.io/tx/0x330cfae7136e3a571b36fe5b4287a6a41885718b418786eaa7cd0ba51bb39594"
+    },
+    {
+      "group": "Named-user payout, 2.00 USDC to @porshtohbad 0x330cfae7…9594",
+      "name": "PinCheck.check(USDC) passed in this transaction",
+      "pass": true,
+      "detail": "PinChecked(USDC, impl 0xdA06D4e3F59fE2C8ff3077A9D50D5BE5E231BEcD)",
+      "link": "https://celoscan.io/tx/0x330cfae7136e3a571b36fe5b4287a6a41885718b418786eaa7cd0ba51bb39594"
+    },
+    {
+      "group": "Named-user payout, 2.00 USDC to @porshtohbad 0x330cfae7…9594",
+      "name": "USDC moved wallet → 0x150d208025B6785B77c557e31dD8051eA3d91364, 2 USDC",
+      "pass": true,
+      "detail": "Transfer event matches",
+      "link": "https://celoscan.io/tx/0x330cfae7136e3a571b36fe5b4287a6a41885718b418786eaa7cd0ba51bb39594"
+    },
+    {
+      "group": "Named-user payout, 2.00 USDC to @porshtohbad 0x330cfae7…9594",
+      "name": "pin check ran before the payout transfer",
+      "pass": true,
+      "detail": "PinChecked log 11 < Transfer log 12",
+      "link": "https://celoscan.io/tx/0x330cfae7136e3a571b36fe5b4287a6a41885718b418786eaa7cd0ba51bb39594"
+    },
+    {
+      "group": "v1 session revoke 0xe984c9cb…3c32",
+      "name": "receipt status",
+      "pass": true,
+      "detail": "success, block 84435211",
+      "link": "https://celoscan.io/tx/0xe984c9cb2569efae325b1138e15c4b963ca1a8399c1b5ec44240b98a68d43c32"
+    },
+    {
+      "group": "v1 session revoke 0xe984c9cb…3c32",
+      "name": "relayed through the Altana Orchestrator",
+      "pass": true,
+      "detail": "to 0xaf140d0416a994aebb3fa6212b16ce6700f09751",
+      "link": "https://celoscan.io/tx/0xe984c9cb2569efae325b1138e15c4b963ca1a8399c1b5ec44240b98a68d43c32"
+    },
+    {
+      "group": "v1 session revoke 0xe984c9cb…3c32",
+      "name": "attribution",
+      "pass": true,
+      "detail": "none expected (relay-built outer transaction)",
+      "link": "https://celoscan.io/tx/0xe984c9cb2569efae325b1138e15c4b963ca1a8399c1b5ec44240b98a68d43c32"
+    },
+    {
+      "group": "v1 session revoke 0xe984c9cb…3c32",
+      "name": "KeyStore.KeyRevoked for 0xCa44Fb689D6FFE83006dbDA8415529418E3De590",
+      "pass": true,
+      "detail": "keyId 0x9ca0b802…9209",
+      "link": "https://celoscan.io/tx/0xe984c9cb2569efae325b1138e15c4b963ca1a8399c1b5ec44240b98a68d43c32"
+    },
+    {
+      "group": "Deploy PinCheckRouter 0x807a48a7…d3de",
+      "name": "receipt status",
+      "pass": true,
+      "detail": "success, block 84462591",
+      "link": "https://celoscan.io/tx/0x807a48a7f50571ef22e738321c0fdf3c7a2a2fbc14fa6f67ac275e278791d3de"
+    },
+    {
+      "group": "Deploy PinCheckRouter 0x807a48a7…d3de",
+      "name": "sent by the Altana wallet",
+      "pass": true,
+      "detail": "from 0xe64faa6682f6adeac39323b05094cee843fe9718",
+      "link": "https://celoscan.io/tx/0x807a48a7f50571ef22e738321c0fdf3c7a2a2fbc14fa6f67ac275e278791d3de"
+    },
+    {
+      "group": "Deploy PinCheckRouter 0x807a48a7…d3de",
+      "name": "celo_ attribution suffix (end of input)",
+      "pass": true,
+      "detail": "celo_036f1d881df3@end",
+      "link": "https://celoscan.io/tx/0x807a48a7f50571ef22e738321c0fdf3c7a2a2fbc14fa6f67ac275e278791d3de"
+    },
+    {
+      "group": "Deploy PinCheckRouter 0x807a48a7…d3de",
+      "name": "contract created at the claimed address",
+      "pass": true,
+      "detail": "created 0x2180ae292b92c5a1ac6440572a4c4aac582db6cd",
+      "link": "https://celoscan.io/tx/0x807a48a7f50571ef22e738321c0fdf3c7a2a2fbc14fa6f67ac275e278791d3de"
+    },
+    {
+      "group": "USDC.approve(router, 3 USDC) 0xed81bfd5…44de",
+      "name": "receipt status",
+      "pass": true,
+      "detail": "success, block 84462608",
+      "link": "https://celoscan.io/tx/0xed81bfd5a3dc01e1c7eb0c2053223315e7b7fae594c9336cca1867bec9a344de"
+    },
+    {
+      "group": "USDC.approve(router, 3 USDC) 0xed81bfd5…44de",
+      "name": "sent by the Altana wallet",
+      "pass": true,
+      "detail": "from 0xe64faa6682f6adeac39323b05094cee843fe9718",
+      "link": "https://celoscan.io/tx/0xed81bfd5a3dc01e1c7eb0c2053223315e7b7fae594c9336cca1867bec9a344de"
+    },
+    {
+      "group": "USDC.approve(router, 3 USDC) 0xed81bfd5…44de",
+      "name": "celo_ attribution suffix (end of input)",
+      "pass": true,
+      "detail": "celo_036f1d881df3@end",
+      "link": "https://celoscan.io/tx/0xed81bfd5a3dc01e1c7eb0c2053223315e7b7fae594c9336cca1867bec9a344de"
+    },
+    {
+      "group": "USDC.approve(router, 3 USDC) 0xed81bfd5…44de",
+      "name": "USDC Approval(wallet → router, cap)",
+      "pass": true,
+      "detail": "0xe64FAA6682f6adeaC39323B05094CEE843Fe9718 → 0x2180Ae292B92c5a1AC6440572a4c4aAc582Db6cD, 3000000",
+      "link": "https://celoscan.io/tx/0xed81bfd5a3dc01e1c7eb0c2053223315e7b7fae594c9336cca1867bec9a344de"
+    },
+    {
+      "group": "Owner router.pay 0.01 USDC 0x459f1ff6…64c1",
+      "name": "receipt status",
+      "pass": true,
+      "detail": "success, block 84462688",
+      "link": "https://celoscan.io/tx/0x459f1ff65a907f745afcdc4845655666382a328132d03cdba5584c49f35564c1"
+    },
+    {
+      "group": "Owner router.pay 0.01 USDC 0x459f1ff6…64c1",
+      "name": "sent by the Altana wallet",
+      "pass": true,
+      "detail": "from 0xe64faa6682f6adeac39323b05094cee843fe9718",
+      "link": "https://celoscan.io/tx/0x459f1ff65a907f745afcdc4845655666382a328132d03cdba5584c49f35564c1"
+    },
+    {
+      "group": "Owner router.pay 0.01 USDC 0x459f1ff6…64c1",
+      "name": "celo_ attribution suffix (end of input)",
+      "pass": true,
+      "detail": "celo_036f1d881df3@end",
+      "link": "https://celoscan.io/tx/0x459f1ff65a907f745afcdc4845655666382a328132d03cdba5584c49f35564c1"
+    },
+    {
+      "group": "Owner router.pay 0.01 USDC 0x459f1ff6…64c1",
+      "name": "PinCheck.check(USDC) passed in this transaction",
+      "pass": true,
+      "detail": "PinChecked(USDC, impl 0xdA06D4e3F59fE2C8ff3077A9D50D5BE5E231BEcD)",
+      "link": "https://celoscan.io/tx/0x459f1ff65a907f745afcdc4845655666382a328132d03cdba5584c49f35564c1"
+    },
+    {
+      "group": "Owner router.pay 0.01 USDC 0x459f1ff6…64c1",
+      "name": "USDC moved wallet → 0xc4084949C8d5Be40d111665f579f6556cD4618cF, 0.01 USDC",
+      "pass": true,
+      "detail": "Transfer event matches",
+      "link": "https://celoscan.io/tx/0x459f1ff65a907f745afcdc4845655666382a328132d03cdba5584c49f35564c1"
+    },
+    {
+      "group": "Owner router.pay 0.01 USDC 0x459f1ff6…64c1",
+      "name": "pin check ran before the payout transfer",
+      "pass": true,
+      "detail": "PinChecked log 440 < Transfer log 441",
+      "link": "https://celoscan.io/tx/0x459f1ff65a907f745afcdc4845655666382a328132d03cdba5584c49f35564c1"
+    },
+    {
+      "group": "Owner router.pay 0.01 USDC 0x459f1ff6…64c1",
+      "name": "PinCheckRouter transferFrom: PayoutSent + BatchSettled(payer = wallet)",
+      "pass": true,
+      "detail": "batch 0x65fb9df5…733f, Unix week 2970",
+      "link": "https://celoscan.io/tx/0x459f1ff65a907f745afcdc4845655666382a328132d03cdba5584c49f35564c1"
+    },
+    {
+      "group": "Tagged 1 CELO transfer 0xe1496c58…87c0",
+      "name": "receipt status",
+      "pass": true,
+      "detail": "success, block 84462721",
+      "link": "https://celoscan.io/tx/0xe1496c58d7452b2fcb4de0f8d1feecd7115b023ddc43fbd8b766ffe57b3887c0"
+    },
+    {
+      "group": "Tagged 1 CELO transfer 0xe1496c58…87c0",
+      "name": "sent by the Altana wallet",
+      "pass": true,
+      "detail": "from 0xe64faa6682f6adeac39323b05094cee843fe9718",
+      "link": "https://celoscan.io/tx/0xe1496c58d7452b2fcb4de0f8d1feecd7115b023ddc43fbd8b766ffe57b3887c0"
+    },
+    {
+      "group": "Tagged 1 CELO transfer 0xe1496c58…87c0",
+      "name": "celo_ attribution suffix (end of input)",
+      "pass": true,
+      "detail": "celo_036f1d881df3@end",
+      "link": "https://celoscan.io/tx/0xe1496c58d7452b2fcb4de0f8d1feecd7115b023ddc43fbd8b766ffe57b3887c0"
+    },
+    {
+      "group": "Tagged 1 CELO transfer 0xe1496c58…87c0",
+      "name": "native CELO value to recipient",
+      "pass": true,
+      "detail": "to 0xc4084949c8d5be40d111665f579f6556cd4618cf, value 1000000000000000000 wei",
+      "link": "https://celoscan.io/tx/0xe1496c58d7452b2fcb4de0f8d1feecd7115b023ddc43fbd8b766ffe57b3887c0"
+    },
+    {
+      "group": "v2 router session grant (superseded) 0xd002016e…24be",
+      "name": "receipt status",
+      "pass": true,
+      "detail": "success, block 84463719",
+      "link": "https://celoscan.io/tx/0xd002016e645f4522bd9c1cc39cdb167e01a0b7d1ed1986595c8a5b4d649e24be"
+    },
+    {
+      "group": "v2 router session grant (superseded) 0xd002016e…24be",
+      "name": "relayed through the Altana Orchestrator",
+      "pass": true,
+      "detail": "to 0xaf140d0416a994aebb3fa6212b16ce6700f09751",
+      "link": "https://celoscan.io/tx/0xd002016e645f4522bd9c1cc39cdb167e01a0b7d1ed1986595c8a5b4d649e24be"
+    },
+    {
+      "group": "v2 router session grant (superseded) 0xd002016e…24be",
+      "name": "attribution",
+      "pass": true,
+      "detail": "none expected (relay-built outer transaction)",
+      "link": "https://celoscan.io/tx/0xd002016e645f4522bd9c1cc39cdb167e01a0b7d1ed1986595c8a5b4d649e24be"
+    },
+    {
+      "group": "v2 router session grant (superseded) 0xd002016e…24be",
+      "name": "KeyStore.KeyRegistered for session key 0x17D02d17f7D711c576127ae1fCE24D45c8c74586",
+      "pass": true,
+      "detail": "keyId 0xc6994fa8…cdf2 → public key in calldata derives 0x17D02d17f7D711c576127ae1fCE24D45c8c74586, expiry 1796623665",
+      "link": "https://celoscan.io/tx/0xd002016e645f4522bd9c1cc39cdb167e01a0b7d1ed1986595c8a5b4d649e24be"
+    },
+    {
+      "group": "v2 session router.pay 0.005 USDC 0x58cd8e0d…6eb6",
+      "name": "receipt status",
+      "pass": true,
+      "detail": "success, block 84463925",
+      "link": "https://celoscan.io/tx/0x58cd8e0d9bab9b425182fdff0c625773c1f16c1b446afa62bba7419522726eb6"
+    },
+    {
+      "group": "v2 session router.pay 0.005 USDC 0x58cd8e0d…6eb6",
+      "name": "relayed through the Altana Orchestrator",
+      "pass": true,
+      "detail": "to 0xaf140d0416a994aebb3fa6212b16ce6700f09751",
+      "link": "https://celoscan.io/tx/0x58cd8e0d9bab9b425182fdff0c625773c1f16c1b446afa62bba7419522726eb6"
+    },
+    {
+      "group": "v2 session router.pay 0.005 USDC 0x58cd8e0d…6eb6",
+      "name": "celo_ attribution suffix (inner router/batch call)",
+      "pass": true,
+      "detail": "celo_036f1d881df3@inner",
+      "link": "https://celoscan.io/tx/0x58cd8e0d9bab9b425182fdff0c625773c1f16c1b446afa62bba7419522726eb6"
+    },
+    {
+      "group": "v2 session router.pay 0.005 USDC 0x58cd8e0d…6eb6",
+      "name": "PinCheck.check(USDC) passed in this transaction",
+      "pass": true,
+      "detail": "PinChecked(USDC, impl 0xdA06D4e3F59fE2C8ff3077A9D50D5BE5E231BEcD)",
+      "link": "https://celoscan.io/tx/0x58cd8e0d9bab9b425182fdff0c625773c1f16c1b446afa62bba7419522726eb6"
+    },
+    {
+      "group": "v2 session router.pay 0.005 USDC 0x58cd8e0d…6eb6",
+      "name": "USDC moved wallet → 0xc4084949C8d5Be40d111665f579f6556cD4618cF, 0.005 USDC",
+      "pass": true,
+      "detail": "Transfer event matches",
+      "link": "https://celoscan.io/tx/0x58cd8e0d9bab9b425182fdff0c625773c1f16c1b446afa62bba7419522726eb6"
+    },
+    {
+      "group": "v2 session router.pay 0.005 USDC 0x58cd8e0d…6eb6",
+      "name": "pin check ran before the payout transfer",
+      "pass": true,
+      "detail": "PinChecked log 35 < Transfer log 36",
+      "link": "https://celoscan.io/tx/0x58cd8e0d9bab9b425182fdff0c625773c1f16c1b446afa62bba7419522726eb6"
+    },
+    {
+      "group": "v2 session router.pay 0.005 USDC 0x58cd8e0d…6eb6",
+      "name": "PinCheckRouter transferFrom: PayoutSent + BatchSettled(payer = wallet)",
+      "pass": true,
+      "detail": "batch 0x281c6fae…63e7, Unix week 2970",
+      "link": "https://celoscan.io/tx/0x58cd8e0d9bab9b425182fdff0c625773c1f16c1b446afa62bba7419522726eb6"
+    },
+    {
+      "group": "Owner router.pay 0.006 USDC (Loops tag) 0xee8d4ad4…418e",
+      "name": "receipt status",
+      "pass": true,
+      "detail": "success, block 84506189",
+      "link": "https://celoscan.io/tx/0xee8d4ad4e2589eb2d5eefffd2249734ad3a12e0cce910676fb46c3032fa9418e"
+    },
+    {
+      "group": "Owner router.pay 0.006 USDC (Loops tag) 0xee8d4ad4…418e",
+      "name": "sent by the Altana wallet",
+      "pass": true,
+      "detail": "from 0xe64faa6682f6adeac39323b05094cee843fe9718",
+      "link": "https://celoscan.io/tx/0xee8d4ad4e2589eb2d5eefffd2249734ad3a12e0cce910676fb46c3032fa9418e"
+    },
+    {
+      "group": "Owner router.pay 0.006 USDC (Loops tag) 0xee8d4ad4…418e",
+      "name": "celo_ attribution suffix (end of input)",
+      "pass": true,
+      "detail": "celo_bfbdb432be74@end",
+      "link": "https://celoscan.io/tx/0xee8d4ad4e2589eb2d5eefffd2249734ad3a12e0cce910676fb46c3032fa9418e"
+    },
+    {
+      "group": "Owner router.pay 0.006 USDC (Loops tag) 0xee8d4ad4…418e",
+      "name": "PinCheck.check(USDC) passed in this transaction",
+      "pass": true,
+      "detail": "PinChecked(USDC, impl 0xdA06D4e3F59fE2C8ff3077A9D50D5BE5E231BEcD)",
+      "link": "https://celoscan.io/tx/0xee8d4ad4e2589eb2d5eefffd2249734ad3a12e0cce910676fb46c3032fa9418e"
+    },
+    {
+      "group": "Owner router.pay 0.006 USDC (Loops tag) 0xee8d4ad4…418e",
+      "name": "USDC moved wallet → 0xc4084949C8d5Be40d111665f579f6556cD4618cF, 0.006 USDC",
+      "pass": true,
+      "detail": "Transfer event matches",
+      "link": "https://celoscan.io/tx/0xee8d4ad4e2589eb2d5eefffd2249734ad3a12e0cce910676fb46c3032fa9418e"
+    },
+    {
+      "group": "Owner router.pay 0.006 USDC (Loops tag) 0xee8d4ad4…418e",
+      "name": "pin check ran before the payout transfer",
+      "pass": true,
+      "detail": "PinChecked log 10 < Transfer log 11",
+      "link": "https://celoscan.io/tx/0xee8d4ad4e2589eb2d5eefffd2249734ad3a12e0cce910676fb46c3032fa9418e"
+    },
+    {
+      "group": "Owner router.pay 0.006 USDC (Loops tag) 0xee8d4ad4…418e",
+      "name": "PinCheckRouter transferFrom: PayoutSent + BatchSettled(payer = wallet)",
+      "pass": true,
+      "detail": "batch 0x0a62f66d…27a2, Unix week 2970",
+      "link": "https://celoscan.io/tx/0xee8d4ad4e2589eb2d5eefffd2249734ad3a12e0cce910676fb46c3032fa9418e"
+    },
+    {
+      "group": "Tagged 0.01 CELO transfer (Loops tag) 0xaae36152…f911",
+      "name": "receipt status",
+      "pass": true,
+      "detail": "success, block 84506191",
+      "link": "https://celoscan.io/tx/0xaae36152ba19b72e640f77b974f60e952968fbae93a47b2561793263996bf911"
+    },
+    {
+      "group": "Tagged 0.01 CELO transfer (Loops tag) 0xaae36152…f911",
+      "name": "sent by the Altana wallet",
+      "pass": true,
+      "detail": "from 0xe64faa6682f6adeac39323b05094cee843fe9718",
+      "link": "https://celoscan.io/tx/0xaae36152ba19b72e640f77b974f60e952968fbae93a47b2561793263996bf911"
+    },
+    {
+      "group": "Tagged 0.01 CELO transfer (Loops tag) 0xaae36152…f911",
+      "name": "celo_ attribution suffix (end of input)",
+      "pass": true,
+      "detail": "celo_bfbdb432be74@end",
+      "link": "https://celoscan.io/tx/0xaae36152ba19b72e640f77b974f60e952968fbae93a47b2561793263996bf911"
+    },
+    {
+      "group": "Tagged 0.01 CELO transfer (Loops tag) 0xaae36152…f911",
+      "name": "native CELO value to recipient",
+      "pass": true,
+      "detail": "to 0xc4084949c8d5be40d111665f579f6556cd4618cf, value 10000000000000000 wei",
+      "link": "https://celoscan.io/tx/0xaae36152ba19b72e640f77b974f60e952968fbae93a47b2561793263996bf911"
+    },
+    {
+      "group": "v2 session revoke 0x43c34398…5d73",
+      "name": "receipt status",
+      "pass": true,
+      "detail": "success, block 84506239",
+      "link": "https://celoscan.io/tx/0x43c3439851a9cd08e9f09e9e0ff839784d4286b6b5fab62f3d1efc0d11cf5d73"
+    },
+    {
+      "group": "v2 session revoke 0x43c34398…5d73",
+      "name": "relayed through the Altana Orchestrator",
+      "pass": true,
+      "detail": "to 0xaf140d0416a994aebb3fa6212b16ce6700f09751",
+      "link": "https://celoscan.io/tx/0x43c3439851a9cd08e9f09e9e0ff839784d4286b6b5fab62f3d1efc0d11cf5d73"
+    },
+    {
+      "group": "v2 session revoke 0x43c34398…5d73",
+      "name": "attribution",
+      "pass": true,
+      "detail": "none expected (relay-built outer transaction)",
+      "link": "https://celoscan.io/tx/0x43c3439851a9cd08e9f09e9e0ff839784d4286b6b5fab62f3d1efc0d11cf5d73"
+    },
+    {
+      "group": "v2 session revoke 0x43c34398…5d73",
+      "name": "KeyStore.KeyRevoked for 0x17D02d17f7D711c576127ae1fCE24D45c8c74586",
+      "pass": true,
+      "detail": "keyId 0xc6994fa8…cdf2",
+      "link": "https://celoscan.io/tx/0x43c3439851a9cd08e9f09e9e0ff839784d4286b6b5fab62f3d1efc0d11cf5d73"
+    },
+    {
+      "group": "v3 session grant (live key) 0x5a4eb1e2…e970",
+      "name": "receipt status",
+      "pass": true,
+      "detail": "success, block 84506266",
+      "link": "https://celoscan.io/tx/0x5a4eb1e21e8615381080da1c50cf8103b3bccb7e0e10892235985f26e21fe970"
+    },
+    {
+      "group": "v3 session grant (live key) 0x5a4eb1e2…e970",
+      "name": "relayed through the Altana Orchestrator",
+      "pass": true,
+      "detail": "to 0xaf140d0416a994aebb3fa6212b16ce6700f09751",
+      "link": "https://celoscan.io/tx/0x5a4eb1e21e8615381080da1c50cf8103b3bccb7e0e10892235985f26e21fe970"
+    },
+    {
+      "group": "v3 session grant (live key) 0x5a4eb1e2…e970",
+      "name": "attribution",
+      "pass": true,
+      "detail": "none expected (relay-built outer transaction)",
+      "link": "https://celoscan.io/tx/0x5a4eb1e21e8615381080da1c50cf8103b3bccb7e0e10892235985f26e21fe970"
+    },
+    {
+      "group": "v3 session grant (live key) 0x5a4eb1e2…e970",
+      "name": "KeyStore.KeyRegistered for session key 0xA04fc4A6F0267EfDF0b66cCf1d72d9957fBe04a4",
+      "pass": true,
+      "detail": "keyId 0x4a5c0c21…0283 → public key in calldata derives 0xA04fc4A6F0267EfDF0b66cCf1d72d9957fBe04a4, expiry 1797616613",
+      "link": "https://celoscan.io/tx/0x5a4eb1e21e8615381080da1c50cf8103b3bccb7e0e10892235985f26e21fe970"
+    },
+    {
+      "group": "v3 session router.pay 0.007 USDC (live key) 0x5cdb35e6…0cfd",
+      "name": "receipt status",
+      "pass": true,
+      "detail": "success, block 84506322",
+      "link": "https://celoscan.io/tx/0x5cdb35e652968f301155bfefdd4ca5173e229e0fd6d25d200a91b3faf69d0cfd"
+    },
+    {
+      "group": "v3 session router.pay 0.007 USDC (live key) 0x5cdb35e6…0cfd",
+      "name": "relayed through the Altana Orchestrator",
+      "pass": true,
+      "detail": "to 0xaf140d0416a994aebb3fa6212b16ce6700f09751",
+      "link": "https://celoscan.io/tx/0x5cdb35e652968f301155bfefdd4ca5173e229e0fd6d25d200a91b3faf69d0cfd"
+    },
+    {
+      "group": "v3 session router.pay 0.007 USDC (live key) 0x5cdb35e6…0cfd",
+      "name": "celo_ attribution suffix (inner router/batch call)",
+      "pass": true,
+      "detail": "celo_bfbdb432be74@inner",
+      "link": "https://celoscan.io/tx/0x5cdb35e652968f301155bfefdd4ca5173e229e0fd6d25d200a91b3faf69d0cfd"
+    },
+    {
+      "group": "v3 session router.pay 0.007 USDC (live key) 0x5cdb35e6…0cfd",
+      "name": "PinCheck.check(USDC) passed in this transaction",
+      "pass": true,
+      "detail": "PinChecked(USDC, impl 0xdA06D4e3F59fE2C8ff3077A9D50D5BE5E231BEcD)",
+      "link": "https://celoscan.io/tx/0x5cdb35e652968f301155bfefdd4ca5173e229e0fd6d25d200a91b3faf69d0cfd"
+    },
+    {
+      "group": "v3 session router.pay 0.007 USDC (live key) 0x5cdb35e6…0cfd",
+      "name": "USDC moved wallet → 0xc4084949C8d5Be40d111665f579f6556cD4618cF, 0.007 USDC",
+      "pass": true,
+      "detail": "Transfer event matches",
+      "link": "https://celoscan.io/tx/0x5cdb35e652968f301155bfefdd4ca5173e229e0fd6d25d200a91b3faf69d0cfd"
+    },
+    {
+      "group": "v3 session router.pay 0.007 USDC (live key) 0x5cdb35e6…0cfd",
+      "name": "pin check ran before the payout transfer",
+      "pass": true,
+      "detail": "PinChecked log 49 < Transfer log 50",
+      "link": "https://celoscan.io/tx/0x5cdb35e652968f301155bfefdd4ca5173e229e0fd6d25d200a91b3faf69d0cfd"
+    },
+    {
+      "group": "v3 session router.pay 0.007 USDC (live key) 0x5cdb35e6…0cfd",
+      "name": "PinCheckRouter transferFrom: PayoutSent + BatchSettled(payer = wallet)",
+      "pass": true,
+      "detail": "batch 0xeab545f0…5f1c, Unix week 2970",
+      "link": "https://celoscan.io/tx/0x5cdb35e652968f301155bfefdd4ca5173e229e0fd6d25d200a91b3faf69d0cfd"
+    }
+  ],
+  "pass": true
+}
